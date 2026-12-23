@@ -1,0 +1,87 @@
+{
+  "operator": "allreduce",
+  "ranks": 2,
+  "size_bytes": 134217728,
+  "buffsize": 16777216,
+  "model": "cost-62657630dc98fe36e8dce7e1",
+  "benchmark": "# nThread 1 nGpus 1 minBytes 134217728 maxBytes 134217728 step: 1048576(bytes) warmup iters: 5 iters: 20 agg iters: 1 validation: 1 graph: 0",
+  "runtime": "NCCL version 2.12.12.MSCCL.0.7.4+cuda12.8",
+  "algorithm": "MSCCL,RING",
+  "summary": {
+    "n": 2,
+    "concordant": 0,
+    "discordant": 1,
+    "predicted_only_ties": 0,
+    "measured_only_ties": 0,
+    "joint_ties": 0,
+    "tau_b": -1.0,
+    "time_mape_pct": 21.799809519029584,
+    "first": "d90a2caefbd63fb74f0f7db4378af215094cb7dacb8465d558d4637a5179c179",
+    "winner": "41bb7a93e4e2e47b02e345b44779efec9f39e32f7cbf7123422606e1454713bd",
+    "regret_pct": 29.93331686836256
+  },
+  "rows": [
+    {
+      "sha256": "d90a2caefbd63fb74f0f7db4378af215094cb7dacb8465d558d4637a5179c179",
+      "channels": 4,
+      "chunks": 8,
+      "predicted_us": 2937.8856705459066,
+      "unmeasured_modes": 17,
+      "time_us": 4731.5,
+      "algbw": 28.37,
+      "samples": [
+        [
+          4755.5,
+          28.22
+        ],
+        [
+          4730.1,
+          28.37
+        ],
+        [
+          4731.5,
+          28.37
+        ],
+        [
+          4727.6,
+          28.39
+        ],
+        [
+          4731.7,
+          28.37
+        ]
+      ]
+    },
+    {
+      "sha256": "41bb7a93e4e2e47b02e345b44779efec9f39e32f7cbf7123422606e1454713bd",
+      "channels": 2,
+      "chunks": 8,
+      "predicted_us": 3126.2266355046027,
+      "unmeasured_modes": 0,
+      "time_us": 3314.9,
+      "algbw": 40.49,
+      "samples": [
+        [
+          3315.1,
+          40.49
+        ],
+        [
+          3314.9,
+          40.49
+        ],
+        [
+          3314.2,
+          40.5
+        ],
+        [
+          3317.7,
+          40.46
+        ],
+        [
+          3314.7,
+          40.49
+        ]
+      ]
+    }
+  ]
+}

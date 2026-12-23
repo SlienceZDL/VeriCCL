@@ -48,6 +48,14 @@ Network reduction pairs send with rrc, which includes both receive and reduce, s
 
 ## Costs, concurrency, and comparisons
 
+The [per-link workflow](per-link-v100.md) adds optional symmetric hierarchy candidates in
+`planner/symmetric.py`. The locality variant grows a tree along lower-cost links first,
+so a contribution can cross a slow boundary once and spread over a fast local fabric.
+For per-link runs, `performance/rounds.py` expands the physical Simple loop before
+prediction and event-column checks. `verification/online/directed.py` measures the
+declared directions and selected concurrent modes, including tail payloads. See
+`initial_ranking` for the independent model order before any native shortlist comparisons.
+
 The initial model uses the explicit topology and initial local copy/reduce costs. The initial rrc estimate combines link and receive-reduce costs. Measured rrc service time replaces that estimate directly, avoiding double-counted reduction costs. As specified by the confirmed design, mixed interference between independent memory access and communication is ignored unless declared.
 
 Event simulation updates the active mode and remaining bytes when a transfer starts or ends. Fixed startup cost is charged once; concurrency changes affect only the rate for the remaining transfer. Qualified measured modes use their rate vectors, while unmeasured modes retain explicitly marked bandwidth-sharing estimates. Version and coverage records include model parameters, applicable sizes, sources, measurement times, and exact identities.

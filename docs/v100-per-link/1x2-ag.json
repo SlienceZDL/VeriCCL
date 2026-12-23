@@ -1,0 +1,118 @@
+{
+  "operator": "allgather",
+  "ranks": 2,
+  "size_bytes": 134217728,
+  "buffsize": 4194304,
+  "model": "cost-57cc27eb6f8b5f9aa0b67abe",
+  "benchmark": "# nThread 1 nGpus 1 minBytes 134217728 maxBytes 134217728 step: 1048576(bytes) warmup iters: 5 iters: 20 agg iters: 1 validation: 1 graph: 0",
+  "runtime": "NCCL version 2.12.12.MSCCL.0.7.4+cuda12.8",
+  "algorithm": "MSCCL,RING",
+  "summary": {
+    "n": 3,
+    "concordant": 3,
+    "discordant": 0,
+    "predicted_only_ties": 0,
+    "measured_only_ties": 0,
+    "joint_ties": 0,
+    "tau_b": 1.0,
+    "time_mape_pct": 14.255886278023022,
+    "first": "6c5d7bbb66d0189fe4834f41963408e9d877ed9dadfe09f0f44d99ab02272051",
+    "winner": "6c5d7bbb66d0189fe4834f41963408e9d877ed9dadfe09f0f44d99ab02272051",
+    "regret_pct": 0.0
+  },
+  "rows": [
+    {
+      "sha256": "6c5d7bbb66d0189fe4834f41963408e9d877ed9dadfe09f0f44d99ab02272051",
+      "channels": 8,
+      "chunks": 16,
+      "predicted_us": 1233.4655765590408,
+      "unmeasured_modes": 20,
+      "time_us": 1591.1,
+      "algbw": 84.36,
+      "samples": [
+        [
+          1602.6,
+          83.75
+        ],
+        [
+          1593.7,
+          84.22
+        ],
+        [
+          1591.1,
+          84.36
+        ],
+        [
+          1588.6,
+          84.49
+        ],
+        [
+          1590.7,
+          84.37
+        ]
+      ]
+    },
+    {
+      "sha256": "0f4fe9851d11635bc2bb2e867391c008cd289c46198be95d0506b2e73c24596b",
+      "channels": 4,
+      "chunks": 16,
+      "predicted_us": 1449.9912308478404,
+      "unmeasured_modes": 8,
+      "time_us": 1594.0,
+      "algbw": 84.2,
+      "samples": [
+        [
+          1593.7,
+          84.22
+        ],
+        [
+          1593.4,
+          84.23
+        ],
+        [
+          1598.5,
+          83.97
+        ],
+        [
+          1598.1,
+          83.98
+        ],
+        [
+          1594.0,
+          84.2
+        ]
+      ]
+    },
+    {
+      "sha256": "19bad864eb97df0ab4473a7fd55be5a0b60ab0c141bcb9e48ba8544bf87b64e2",
+      "channels": 2,
+      "chunks": 16,
+      "predicted_us": 1527.7270841526067,
+      "unmeasured_modes": 0,
+      "time_us": 1721.5,
+      "algbw": 77.97,
+      "samples": [
+        [
+          1721.5,
+          77.97
+        ],
+        [
+          1720.7,
+          78.0
+        ],
+        [
+          1721.5,
+          77.96
+        ],
+        [
+          1720.7,
+          78.0
+        ],
+        [
+          1722.8,
+          77.91
+        ]
+      ]
+    }
+  ]
+}

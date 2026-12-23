@@ -1,0 +1,211 @@
+{
+  "operator": "allgather",
+  "ranks": 16,
+  "size_bytes": 268435456,
+  "buffsize": 4194304,
+  "model": "cost-44da82c58acd13b358fad12c",
+  "benchmark": "# nThread 1 nGpus 1 minBytes 268435456 maxBytes 268435456 step: 1048576(bytes) warmup iters: 3 iters: 5 agg iters: 1 validation: 1 graph: 0",
+  "runtime": "NCCL version 2.12.12.MSCCL.0.7.4+cuda12.8",
+  "algorithm": "MSCCL,RING",
+  "summary": {
+    "n": 6,
+    "concordant": 6,
+    "discordant": 7,
+    "predicted_only_ties": 1,
+    "measured_only_ties": 0,
+    "joint_ties": 1,
+    "tau_b": -0.07412493166611012,
+    "time_mape_pct": 77.57651891232116,
+    "first": "f4854331c6ad2a817df2c765c949a65524c1b9cbc64e64898f655225c2108398",
+    "winner": "8d65e60f2c94b88899bd2620cdf867238423a9853ed56c19f3409355ee60686f",
+    "regret_pct": 16.216216216216218
+  },
+  "rows": [
+    {
+      "sha256": "f4854331c6ad2a817df2c765c949a65524c1b9cbc64e64898f655225c2108398",
+      "channels": 2,
+      "chunks": 64,
+      "predicted_us": 89103.13414303816,
+      "unmeasured_modes": 390,
+      "time_us": 435864.0,
+      "algbw": 0.62,
+      "samples": [
+        [
+          435864.0,
+          0.62
+        ],
+        [
+          437843.0,
+          0.61
+        ],
+        [
+          439201.0,
+          0.61
+        ],
+        [
+          433356.0,
+          0.62
+        ],
+        [
+          432826.0,
+          0.62
+        ]
+      ]
+    },
+    {
+      "sha256": "8d65e60f2c94b88899bd2620cdf867238423a9853ed56c19f3409355ee60686f",
+      "channels": 2,
+      "chunks": 64,
+      "predicted_us": 92055.6704125036,
+      "unmeasured_modes": 1297,
+      "time_us": 361806.0,
+      "algbw": 0.74,
+      "samples": [
+        [
+          355400.0,
+          0.76
+        ],
+        [
+          361806.0,
+          0.74
+        ],
+        [
+          375188.0,
+          0.72
+        ],
+        [
+          349091.0,
+          0.77
+        ],
+        [
+          366624.0,
+          0.73
+        ]
+      ]
+    },
+    {
+      "sha256": "155e5108cb03606fc5cc4587778b13f93131c28150ff711d7bb9679f49b73762",
+      "channels": 8,
+      "chunks": 64,
+      "predicted_us": 94696.01098799706,
+      "unmeasured_modes": 339,
+      "time_us": 503510.0,
+      "algbw": 0.53,
+      "samples": [
+        [
+          497925.0,
+          0.54
+        ],
+        [
+          512019.0,
+          0.52
+        ],
+        [
+          490803.0,
+          0.55
+        ],
+        [
+          503510.0,
+          0.53
+        ],
+        [
+          503702.0,
+          0.53
+        ]
+      ]
+    },
+    {
+      "sha256": "92392846f68d9834153cd1f897729b0379b5c09796e2aef654b57383047cfb7c",
+      "channels": 4,
+      "chunks": 64,
+      "predicted_us": 94696.01098799706,
+      "unmeasured_modes": 339,
+      "time_us": 504285.0,
+      "algbw": 0.53,
+      "samples": [
+        [
+          504285.0,
+          0.53
+        ],
+        [
+          494494.0,
+          0.54
+        ],
+        [
+          508749.0,
+          0.53
+        ],
+        [
+          505628.0,
+          0.53
+        ],
+        [
+          498686.0,
+          0.54
+        ]
+      ]
+    },
+    {
+      "sha256": "055871bb744c0b0b06058a1d1c33ffe80447a3f7e4de29fcf91f244427037508",
+      "channels": 8,
+      "chunks": 64,
+      "predicted_us": 94696.01098830476,
+      "unmeasured_modes": 1306,
+      "time_us": 370194.0,
+      "algbw": 0.73,
+      "samples": [
+        [
+          364965.0,
+          0.74
+        ],
+        [
+          370194.0,
+          0.73
+        ],
+        [
+          366398.0,
+          0.73
+        ],
+        [
+          372396.0,
+          0.72
+        ],
+        [
+          380414.0,
+          0.71
+        ]
+      ]
+    },
+    {
+      "sha256": "5d4f287c9d9734bdf8a94b533471127f8100d0484e281d665932cc07e7d77e26",
+      "channels": 4,
+      "chunks": 64,
+      "predicted_us": 94696.01098830476,
+      "unmeasured_modes": 1306,
+      "time_us": 371516.0,
+      "algbw": 0.72,
+      "samples": [
+        [
+          371516.0,
+          0.72
+        ],
+        [
+          373636.0,
+          0.72
+        ],
+        [
+          369624.0,
+          0.73
+        ],
+        [
+          359870.0,
+          0.75
+        ],
+        [
+          378177.0,
+          0.71
+        ]
+      ]
+    }
+  ]
+}

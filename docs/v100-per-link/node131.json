@@ -1,0 +1,570 @@
+{
+  "single_host_v100": {
+    "finalobs": {
+      "xml_sha256": "6c5d7bbb66d0189fe4834f41963408e9d877ed9dadfe09f0f44d99ab02272051",
+      "checks": {
+        "semantic": "valid",
+        "storage": "valid",
+        "endpoint": "valid",
+        "deadlock": "valid",
+        "xml": "valid",
+        "launch": "valid",
+        "compatibility": "valid",
+        "prediction": "valid"
+      },
+      "coverage": "partial",
+      "acceptance": "accepted",
+      "timing": {
+        "initial_synthesis_s": 0.5915652879048139,
+        "online_measurement_s": 29.468235739972442,
+        "verification_s": 0.6086479730438441,
+        "repair_s": 0.80684420093894,
+        "total_wall_s": 31.669717237818986,
+        "tuning_rounds": 1
+      },
+      "type": "portfolio",
+      "output_homes": "causal",
+      "channel_candidates": [
+        2,
+        4,
+        8
+      ],
+      "ranks": 2,
+      "buffer_bytes": 4194304,
+      "sizes": {
+        "total_size_bytes": 67108864,
+        "slice_size_bytes": 8388608,
+        "reference_slice_size_bytes": null
+      },
+      "calibration": {
+        "enabled": true,
+        "launches": 20,
+        "warmup_iterations": 5,
+        "timed_iterations": 20,
+        "max_rounds": 3,
+        "max_cv": 0.05,
+        "max_relative_fit_error": 0.1,
+        "job_timeout_s": 120,
+        "payload_sizes": [],
+        "chain_steps": 8,
+        "chain_max_bytes": 16777216,
+        "equivalence_classes": true,
+        "granularity": "per_link",
+        "mode_limit": 1000,
+        "mode_passes": 1,
+        "candidate_limit": 2
+      },
+      "profiles": [
+        {
+          "payload_bytes": [
+            524288,
+            1048576,
+            2097152
+          ],
+          "requested_modes": 6,
+          "qualified_modes": 6,
+          "observations": 30,
+          "confirmations": 0,
+          "coverage": "requested",
+          "missing": []
+        }
+      ],
+      "replay": {
+        "channels": 8,
+        "chunks_per_loop": 16,
+        "step_bytes": 2097152,
+        "rounds": 4,
+        "last_bytes": 2097152
+      }
+    },
+    "finalfull": {
+      "xml_sha256": "6c5d7bbb66d0189fe4834f41963408e9d877ed9dadfe09f0f44d99ab02272051",
+      "checks": {
+        "semantic": "valid",
+        "storage": "valid",
+        "endpoint": "valid",
+        "deadlock": "valid",
+        "xml": "valid",
+        "launch": "valid",
+        "compatibility": "valid",
+        "prediction": "valid"
+      },
+      "coverage": "partial",
+      "acceptance": "accepted",
+      "timing": {
+        "initial_synthesis_s": 0.6774328032042831,
+        "online_measurement_s": 54.539632827974856,
+        "verification_s": 0.6313488332089037,
+        "repair_s": 0.8014153898693621,
+        "total_wall_s": 57.2476434961427,
+        "tuning_rounds": 1
+      },
+      "type": "portfolio",
+      "output_homes": "causal",
+      "channel_candidates": [
+        2,
+        4,
+        8
+      ],
+      "ranks": 2,
+      "buffer_bytes": 4194304,
+      "sizes": {
+        "total_size_bytes": 67108864,
+        "slice_size_bytes": 8388608,
+        "reference_slice_size_bytes": null
+      },
+      "calibration": {
+        "enabled": true,
+        "launches": 20,
+        "warmup_iterations": 5,
+        "timed_iterations": 20,
+        "max_rounds": 3,
+        "max_cv": 0.05,
+        "max_relative_fit_error": 0.1,
+        "job_timeout_s": 120,
+        "payload_sizes": [],
+        "chain_steps": 8,
+        "chain_max_bytes": 16777216,
+        "equivalence_classes": true,
+        "granularity": "per_link",
+        "mode_policy": "full",
+        "mode_passes": 1,
+        "candidate_limit": 2
+      },
+      "profiles": [
+        {
+          "payload_bytes": [
+            524288,
+            1048576,
+            2097152
+          ],
+          "requested_modes": 14,
+          "qualified_modes": 14,
+          "observations": 54,
+          "confirmations": 0,
+          "coverage": "requested",
+          "missing": []
+        }
+      ],
+      "replay": {
+        "channels": 8,
+        "chunks_per_loop": 16,
+        "step_bytes": 2097152,
+        "rounds": 4,
+        "last_bytes": 2097152
+      }
+    },
+    "arobs": {
+      "xml_sha256": "d90a2caefbd63fb74f0f7db4378af215094cb7dacb8465d558d4637a5179c179",
+      "checks": {
+        "semantic": "valid",
+        "storage": "valid",
+        "endpoint": "valid",
+        "deadlock": "valid",
+        "xml": "valid",
+        "launch": "valid",
+        "compatibility": "valid",
+        "prediction": "valid"
+      },
+      "coverage": "partial",
+      "acceptance": "accepted",
+      "timing": {
+        "initial_synthesis_s": 0.5394964548759162,
+        "online_measurement_s": 57.20806903624907,
+        "verification_s": 0.5923187471926212,
+        "repair_s": 7.805175143992528,
+        "total_wall_s": 66.39407031191513,
+        "tuning_rounds": 1
+      },
+      "type": "portfolio",
+      "output_homes": "causal",
+      "channel_candidates": [
+        2,
+        4,
+        8
+      ],
+      "ranks": 2,
+      "buffer_bytes": 16777216,
+      "sizes": {
+        "total_size_bytes": 134217728,
+        "slice_size_bytes": 16777216,
+        "reference_slice_size_bytes": null
+      },
+      "calibration": {
+        "enabled": true,
+        "launches": 10,
+        "warmup_iterations": 5,
+        "timed_iterations": 15,
+        "max_rounds": 3,
+        "max_cv": 0.05,
+        "max_relative_fit_error": 0.1,
+        "job_timeout_s": 120,
+        "payload_sizes": [],
+        "chain_steps": 8,
+        "chain_max_bytes": 16777216,
+        "equivalence_classes": true,
+        "granularity": "per_link",
+        "mode_passes": 2,
+        "candidate_limit": 2
+      },
+      "profiles": [
+        {
+          "payload_bytes": [
+            2097152,
+            4194304,
+            8388608
+          ],
+          "requested_modes": 31,
+          "qualified_modes": 31,
+          "observations": 93,
+          "confirmations": 0,
+          "coverage": "requested",
+          "missing": []
+        },
+        {
+          "payload_bytes": [
+            2097152,
+            4194304,
+            8388608
+          ],
+          "requested_modes": 8,
+          "qualified_modes": 8,
+          "observations": 48,
+          "confirmations": 0,
+          "coverage": "requested",
+          "missing": []
+        }
+      ],
+      "replay": {
+        "channels": 4,
+        "chunks_per_loop": 8,
+        "step_bytes": 8388608,
+        "rounds": 2,
+        "last_bytes": 8388608
+      }
+    },
+    "arfull": {
+      "xml_sha256": "d90a2caefbd63fb74f0f7db4378af215094cb7dacb8465d558d4637a5179c179",
+      "checks": {
+        "semantic": "valid",
+        "storage": "valid",
+        "endpoint": "valid",
+        "deadlock": "valid",
+        "xml": "valid",
+        "launch": "valid",
+        "compatibility": "valid",
+        "prediction": "valid"
+      },
+      "coverage": "partial",
+      "acceptance": "accepted",
+      "timing": {
+        "initial_synthesis_s": 0.5437182879541069,
+        "online_measurement_s": 97.47375813988037,
+        "verification_s": 0.6831659188028425,
+        "repair_s": 9.652982291067019,
+        "total_wall_s": 108.67484083701856,
+        "tuning_rounds": 1
+      },
+      "type": "portfolio",
+      "output_homes": "causal",
+      "channel_candidates": [
+        2,
+        4,
+        8
+      ],
+      "ranks": 2,
+      "buffer_bytes": 16777216,
+      "sizes": {
+        "total_size_bytes": 134217728,
+        "slice_size_bytes": 16777216,
+        "reference_slice_size_bytes": null
+      },
+      "calibration": {
+        "enabled": true,
+        "launches": 10,
+        "warmup_iterations": 5,
+        "timed_iterations": 15,
+        "max_rounds": 3,
+        "max_cv": 0.05,
+        "max_relative_fit_error": 0.1,
+        "job_timeout_s": 120,
+        "payload_sizes": [],
+        "chain_steps": 8,
+        "chain_max_bytes": 16777216,
+        "equivalence_classes": true,
+        "granularity": "per_link",
+        "mode_policy": "full",
+        "mode_passes": 2,
+        "candidate_limit": 2
+      },
+      "profiles": [
+        {
+          "payload_bytes": [
+            2097152,
+            4194304,
+            8388608
+          ],
+          "requested_modes": 37,
+          "qualified_modes": 37,
+          "observations": 111,
+          "confirmations": 0,
+          "coverage": "requested",
+          "missing": []
+        },
+        {
+          "payload_bytes": [
+            2097152,
+            4194304,
+            8388608
+          ],
+          "requested_modes": 28,
+          "qualified_modes": 28,
+          "observations": 108,
+          "confirmations": 0,
+          "coverage": "requested",
+          "missing": []
+        }
+      ],
+      "replay": {
+        "channels": 4,
+        "chunks_per_loop": 8,
+        "step_bytes": 8388608,
+        "rounds": 2,
+        "last_bytes": 8388608
+      }
+    },
+    "finalar": {
+      "xml_sha256": "41bb7a93e4e2e47b02e345b44779efec9f39e32f7cbf7123422606e1454713bd",
+      "checks": {
+        "semantic": "valid",
+        "storage": "valid",
+        "endpoint": "valid",
+        "deadlock": "valid",
+        "xml": "valid",
+        "launch": "valid",
+        "compatibility": "valid",
+        "prediction": "valid"
+      },
+      "coverage": "partial",
+      "acceptance": "accepted",
+      "timing": {
+        "initial_synthesis_s": 0.5364928769413382,
+        "online_measurement_s": 125.54437060304917,
+        "verification_s": 0.605389712145552,
+        "repair_s": 10.183523815125227,
+        "total_wall_s": 137.1788144640159,
+        "tuning_rounds": 1
+      },
+      "type": "portfolio",
+      "output_homes": "causal",
+      "channel_candidates": [
+        2,
+        4,
+        8
+      ],
+      "ranks": 2,
+      "buffer_bytes": 16777216,
+      "sizes": {
+        "total_size_bytes": 134217728,
+        "slice_size_bytes": 16777216,
+        "reference_slice_size_bytes": null
+      },
+      "calibration": {
+        "enabled": true,
+        "launches": 10,
+        "warmup_iterations": 5,
+        "timed_iterations": 15,
+        "max_rounds": 3,
+        "max_cv": 0.05,
+        "max_relative_fit_error": 0.1,
+        "job_timeout_s": 120,
+        "payload_sizes": [],
+        "chain_steps": 8,
+        "chain_max_bytes": 16777216,
+        "equivalence_classes": true,
+        "granularity": "per_link",
+        "mode_limit": 4,
+        "candidate_limit": 2
+      },
+      "profiles": [
+        {
+          "payload_bytes": [
+            2097152,
+            4194304,
+            8388608
+          ],
+          "requested_modes": 4,
+          "qualified_modes": 4,
+          "observations": 36,
+          "confirmations": 0,
+          "coverage": "requested",
+          "missing": []
+        },
+        {
+          "payload_bytes": [
+            2097152,
+            4194304,
+            8388608
+          ],
+          "requested_modes": 4,
+          "qualified_modes": 4,
+          "observations": 12,
+          "confirmations": 0,
+          "coverage": "requested",
+          "missing": []
+        }
+      ],
+      "replay": {
+        "channels": 2,
+        "chunks_per_loop": 8,
+        "step_bytes": 8388608,
+        "rounds": 2,
+        "last_bytes": 8388608
+      },
+      "decision": {
+        "trace_complete": true,
+        "statistics": {
+          "status": "accepted",
+          "accepted": true,
+          "attempt_index": 1,
+          "alpha": 0.025,
+          "pair_count": 8,
+          "selected_round": 1,
+          "wins": 8,
+          "p_value": 0.00390625,
+          "median_gain": 0.2430880137902452,
+          "issues": [],
+          "evidence_kind": "native_msccl"
+        }
+      }
+    }
+  },
+  "archived_cpu_reproduction": {
+    "ag-2x8-5": {
+      "xml_sha256": "a49a3ca157365a404b9e5fe32abec46636320b2145a7e6e16981c7c8b596b805",
+      "checks": {
+        "semantic": "valid",
+        "storage": "valid",
+        "endpoint": "valid",
+        "deadlock": "valid",
+        "xml": "valid",
+        "launch": "valid",
+        "compatibility": "valid",
+        "prediction": "valid"
+      },
+      "coverage": "initial",
+      "acceptance": "accepted",
+      "timing": {
+        "initial_synthesis_s": 7.118642350891605,
+        "online_measurement_s": 0.0,
+        "verification_s": 0.14626319496892393,
+        "repair_s": 0.0,
+        "total_wall_s": 8.160044674994424,
+        "tuning_rounds": 0
+      },
+      "type": "rail",
+      "output_homes": "causal",
+      "channel_candidates": [
+        8
+      ],
+      "ranks": 16,
+      "buffer_bytes": 4194304,
+      "sizes": {
+        "total_size_bytes": 134217728,
+        "slice_size_bytes": 16777216,
+        "reference_slice_size_bytes": null
+      },
+      "replay": {
+        "channels": 8,
+        "chunks_per_loop": 128,
+        "step_bytes": 2097152,
+        "rounds": 8,
+        "last_bytes": 2097152
+      }
+    },
+    "ar-2x8-7": {
+      "xml_sha256": "e07453a558966b01cb9f91c56274f4e6a878f31beaccdca56030ecfa0dab1cbd",
+      "checks": {
+        "semantic": "valid",
+        "storage": "valid",
+        "endpoint": "valid",
+        "deadlock": "valid",
+        "xml": "valid",
+        "launch": "valid",
+        "compatibility": "valid",
+        "prediction": "valid"
+      },
+      "coverage": "initial",
+      "acceptance": "accepted",
+      "timing": {
+        "initial_synthesis_s": 56.432133205002174,
+        "online_measurement_s": 0.0,
+        "verification_s": 0.14655959885567427,
+        "repair_s": 0.0,
+        "total_wall_s": 59.55215900205076,
+        "tuning_rounds": 0
+      },
+      "type": "tree",
+      "output_homes": "causal",
+      "channel_candidates": [
+        8
+      ],
+      "ranks": 16,
+      "buffer_bytes": 16777216,
+      "sizes": {
+        "total_size_bytes": 2147483648,
+        "slice_size_bytes": 16777216,
+        "reference_slice_size_bytes": null
+      },
+      "replay": {
+        "channels": 8,
+        "chunks_per_loop": 128,
+        "step_bytes": 8388608,
+        "rounds": 2,
+        "last_bytes": 8388608
+      }
+    },
+    "ag-4x8-1": {
+      "xml_sha256": "60068734a1057aa2c4c519dec6eaf5e3ced8434bc31db2142c64f3dfd9285e00",
+      "checks": {
+        "semantic": "valid",
+        "storage": "valid",
+        "endpoint": "valid",
+        "deadlock": "valid",
+        "xml": "valid",
+        "launch": "valid",
+        "compatibility": "valid",
+        "prediction": "valid"
+      },
+      "coverage": "initial",
+      "acceptance": "accepted",
+      "timing": {
+        "initial_synthesis_s": 52.654830360086635,
+        "online_measurement_s": 0.0,
+        "verification_s": 0.34152612020261586,
+        "repair_s": 0.0,
+        "total_wall_s": 55.29666768107563,
+        "tuning_rounds": 0
+      },
+      "type": "rail",
+      "output_homes": "causal",
+      "channel_candidates": [
+        4
+      ],
+      "ranks": 32,
+      "buffer_bytes": 4194304,
+      "sizes": {
+        "total_size_bytes": 67108864,
+        "slice_size_bytes": 4194304,
+        "reference_slice_size_bytes": null
+      },
+      "replay": {
+        "channels": 4,
+        "chunks_per_loop": 512,
+        "step_bytes": 2097152,
+        "rounds": 2,
+        "last_bytes": 2097152
+      }
+    }
+  }
+}

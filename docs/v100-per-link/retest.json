@@ -1,0 +1,150 @@
+{
+  "ag-5495ac16": {
+    "operator": "ag",
+    "sha256": "5495ac1689ba2996584c80c0cc234b624f9eb2f20c00c8b5292ac616247cd49b",
+    "size_bytes": 268435456,
+    "buffer_bytes": 4194304,
+    "hca": "ib_0",
+    "settings": [
+      "# nThread 1 nGpus 1 minBytes 268435456 maxBytes 268435456 step: 1048576(bytes) warmup iters: 3 iters: 5 agg iters: 1 validation: 1 graph: 0",
+      "NCCL version 2.12.12.MSCCL.0.7.4+cuda12.8",
+      "MSCCL,RING"
+    ],
+    "original_median_algbw": 3.53,
+    "retest_median_algbw": 3.54,
+    "samples": [
+      [
+        78669.0,
+        3.41
+      ],
+      [
+        76782.0,
+        3.5
+      ],
+      [
+        75634.0,
+        3.55
+      ],
+      [
+        75872.0,
+        3.54
+      ],
+      [
+        75724.0,
+        3.54
+      ]
+    ],
+    "wrong": 0
+  },
+  "ag-8d65e60f": {
+    "operator": "ag",
+    "sha256": "8d65e60f2c94b88899bd2620cdf867238423a9853ed56c19f3409355ee60686f",
+    "size_bytes": 268435456,
+    "buffer_bytes": 4194304,
+    "hca": "ib_0",
+    "settings": [
+      "# nThread 1 nGpus 1 minBytes 268435456 maxBytes 268435456 step: 1048576(bytes) warmup iters: 3 iters: 5 agg iters: 1 validation: 1 graph: 0",
+      "NCCL version 2.12.12.MSCCL.0.7.4+cuda12.8",
+      "MSCCL,RING"
+    ],
+    "original_median_algbw": 0.74,
+    "retest_median_algbw": 0.74,
+    "samples": [
+      [
+        365147.0,
+        0.74
+      ],
+      [
+        362852.0,
+        0.74
+      ],
+      [
+        332897.0,
+        0.81
+      ],
+      [
+        371232.0,
+        0.72
+      ],
+      [
+        365015.0,
+        0.74
+      ]
+    ],
+    "wrong": 0
+  },
+  "ar-0071021b": {
+    "operator": "ar",
+    "sha256": "0071021b00d4b28b1cf2d8e11931c2999fc20e0bc2acbb29481e3d85f4f238b3",
+    "size_bytes": 536870912,
+    "buffer_bytes": 16777216,
+    "hca": "ib_0",
+    "settings": [
+      "# nThread 1 nGpus 1 minBytes 536870912 maxBytes 536870912 step: 1048576(bytes) warmup iters: 3 iters: 5 agg iters: 1 validation: 1 graph: 0",
+      "NCCL version 2.12.12.MSCCL.0.7.4+cuda12.8",
+      "MSCCL,RING"
+    ],
+    "original_median_algbw": 1.62,
+    "retest_median_algbw": 1.66,
+    "samples": [
+      [
+        323572.0,
+        1.66
+      ],
+      [
+        319685.0,
+        1.68
+      ],
+      [
+        321571.0,
+        1.67
+      ],
+      [
+        332798.0,
+        1.61
+      ],
+      [
+        337870.0,
+        1.59
+      ]
+    ],
+    "wrong": 0
+  },
+  "ar-eae9ad7d": {
+    "operator": "ar",
+    "sha256": "eae9ad7dfda9909605641819c1980488228c9a36802b40b5a9b3a38d2b60a240",
+    "size_bytes": 536870912,
+    "buffer_bytes": 16777216,
+    "hca": "ib_0",
+    "settings": [
+      "# nThread 1 nGpus 1 minBytes 536870912 maxBytes 536870912 step: 1048576(bytes) warmup iters: 3 iters: 5 agg iters: 1 validation: 1 graph: 0",
+      "NCCL version 2.12.12.MSCCL.0.7.4+cuda12.8",
+      "MSCCL,RING"
+    ],
+    "original_median_algbw": 0.53,
+    "retest_median_algbw": 0.54,
+    "samples": [
+      [
+        978629.0,
+        0.55
+      ],
+      [
+        972568.0,
+        0.55
+      ],
+      [
+        1000751.0,
+        0.54
+      ],
+      [
+        1160510.0,
+        0.46
+      ],
+      [
+        1088176.0,
+        0.49
+      ]
+    ],
+    "wrong": 0
+  }
+}

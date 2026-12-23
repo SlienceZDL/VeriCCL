@@ -1,0 +1,304 @@
+{
+  "operator": "allreduce",
+  "ranks": 16,
+  "size_bytes": 536870912,
+  "buffsize": 16777216,
+  "model": "initial-79d16391ebc62401fe9f5817",
+  "benchmark": "# nThread 1 nGpus 1 minBytes 536870912 maxBytes 536870912 step: 1048576(bytes) warmup iters: 3 iters: 5 agg iters: 1 validation: 1 graph: 0",
+  "runtime": "NCCL version 2.12.12.MSCCL.0.7.4+cuda12.8",
+  "algorithm": "MSCCL,RING",
+  "summary": {
+    "n": 9,
+    "concordant": 11,
+    "discordant": 21,
+    "predicted_only_ties": 2,
+    "measured_only_ties": 1,
+    "joint_ties": 1,
+    "tau_b": -0.29854071701326607,
+    "time_mape_pct": 80.6966319691992,
+    "first": "8c9d3629e1ca1b4ed00a9920d47092fc596f4c09cd2a509bfd957c7c7ce11bd9",
+    "winner": "eae9ad7dfda9909605641819c1980488228c9a36802b40b5a9b3a38d2b60a240",
+    "regret_pct": 16.981132075471706
+  },
+  "rows": [
+    {
+      "sha256": "8c9d3629e1ca1b4ed00a9920d47092fc596f4c09cd2a509bfd957c7c7ce11bd9",
+      "channels": 2,
+      "chunks": 32,
+      "predicted_us": 208140.71240544217,
+      "unmeasured_modes": 191,
+      "time_us": 1217926.0,
+      "algbw": 0.44,
+      "samples": [
+        [
+          1161925.0,
+          0.46
+        ],
+        [
+          1233130.0,
+          0.44
+        ],
+        [
+          1148255.0,
+          0.47
+        ],
+        [
+          1276364.0,
+          0.42
+        ],
+        [
+          1217926.0,
+          0.44
+        ]
+      ]
+    },
+    {
+      "sha256": "75b0556c41c8240315e092807d8c2c842cf3b623022ffa09b8f27e761749c2a3",
+      "channels": 2,
+      "chunks": 32,
+      "predicted_us": 212548.4917814992,
+      "unmeasured_modes": 696,
+      "time_us": 1313488.0,
+      "algbw": 0.41,
+      "samples": [
+        [
+          1368641.0,
+          0.39
+        ],
+        [
+          1272349.0,
+          0.42
+        ],
+        [
+          1386938.0,
+          0.39
+        ],
+        [
+          1262906.0,
+          0.43
+        ],
+        [
+          1313488.0,
+          0.41
+        ]
+      ]
+    },
+    {
+      "sha256": "483683d83a2663b689b97911cdab3335f3d2514452dcbd5e426d6240368d366a",
+      "channels": 2,
+      "chunks": 32,
+      "predicted_us": 213045.07736107448,
+      "unmeasured_modes": 455,
+      "time_us": 1352444.0,
+      "algbw": 0.4,
+      "samples": [
+        [
+          1375342.0,
+          0.39
+        ],
+        [
+          1295339.0,
+          0.41
+        ],
+        [
+          1361762.0,
+          0.39
+        ],
+        [
+          1352444.0,
+          0.4
+        ],
+        [
+          1343533.0,
+          0.4
+        ]
+      ]
+    },
+    {
+      "sha256": "a4c4fca922992677847f41c1c7337bb18c79776dd568c71e72fac8abac4348df",
+      "channels": 8,
+      "chunks": 32,
+      "predicted_us": 220768.13615238096,
+      "unmeasured_modes": 318,
+      "time_us": 1093760.0,
+      "algbw": 0.49,
+      "samples": [
+        [
+          1091126.0,
+          0.49
+        ],
+        [
+          1081290.0,
+          0.5
+        ],
+        [
+          1140609.0,
+          0.47
+        ],
+        [
+          1093760.0,
+          0.49
+        ],
+        [
+          1111966.0,
+          0.48
+        ]
+      ]
+    },
+    {
+      "sha256": "2cd95cdd888037c9d411aa4d4b2abd3ab226aa629f5c5c2ed030f0c829efb867",
+      "channels": 4,
+      "chunks": 32,
+      "predicted_us": 220768.13615238096,
+      "unmeasured_modes": 318,
+      "time_us": 1100760.0,
+      "algbw": 0.49,
+      "samples": [
+        [
+          1124888.0,
+          0.48
+        ],
+        [
+          1047228.0,
+          0.51
+        ],
+        [
+          1100760.0,
+          0.49
+        ],
+        [
+          1049148.0,
+          0.51
+        ],
+        [
+          1105718.0,
+          0.49
+        ]
+      ]
+    },
+    {
+      "sha256": "eae9ad7dfda9909605641819c1980488228c9a36802b40b5a9b3a38d2b60a240",
+      "channels": 8,
+      "chunks": 32,
+      "predicted_us": 224303.68686935416,
+      "unmeasured_modes": 560,
+      "time_us": 1018393.0,
+      "algbw": 0.53,
+      "samples": [
+        [
+          1018393.0,
+          0.53
+        ],
+        [
+          1040329.0,
+          0.52
+        ],
+        [
+          1055618.0,
+          0.51
+        ],
+        [
+          950752.0,
+          0.56
+        ],
+        [
+          960886.0,
+          0.56
+        ]
+      ]
+    },
+    {
+      "sha256": "91d9d948b4df62d89b76b27b02cb50c7c368f4b0e71548b4a6c8364f3efd6dc7",
+      "channels": 4,
+      "chunks": 32,
+      "predicted_us": 224303.68686935416,
+      "unmeasured_modes": 560,
+      "time_us": 1042193.0,
+      "algbw": 0.52,
+      "samples": [
+        [
+          993839.0,
+          0.54
+        ],
+        [
+          1042193.0,
+          0.52
+        ],
+        [
+          1083352.0,
+          0.5
+        ],
+        [
+          1035689.0,
+          0.52
+        ],
+        [
+          1044142.0,
+          0.51
+        ]
+      ]
+    },
+    {
+      "sha256": "985099660647eee432cbe5eb5edc4e98937d0d4fdc836275b6797e7b3b7bf9d7",
+      "channels": 8,
+      "chunks": 32,
+      "predicted_us": 246554.83918915625,
+      "unmeasured_modes": 268,
+      "time_us": 1208530.0,
+      "algbw": 0.44,
+      "samples": [
+        [
+          1206059.0,
+          0.45
+        ],
+        [
+          1208530.0,
+          0.44
+        ],
+        [
+          1212763.0,
+          0.44
+        ],
+        [
+          1223351.0,
+          0.44
+        ],
+        [
+          1180578.0,
+          0.45
+        ]
+      ]
+    },
+    {
+      "sha256": "4421ae8cbb838e765d553de7e49fc275f4c9e32464d077fbf0673275a34daa79",
+      "channels": 4,
+      "chunks": 32,
+      "predicted_us": 246554.83918915625,
+      "unmeasured_modes": 268,
+      "time_us": 1201716.0,
+      "algbw": 0.45,
+      "samples": [
+        [
+          1197833.0,
+          0.45
+        ],
+        [
+          1201716.0,
+          0.45
+        ],
+        [
+          1219913.0,
+          0.44
+        ],
+        [
+          1219615.0,
+          0.44
+        ],
+        [
+          1193350.0,
+          0.45
+        ]
+      ]
+    }
+  ]
+}

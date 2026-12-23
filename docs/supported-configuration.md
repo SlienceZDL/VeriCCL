@@ -10,6 +10,7 @@
 | Remote paths | Resolved writable paths stay within the execution account home directory; configured system CUDA and MPI installations are read as dependencies |
 | Runtime | Simple protocol; slices, channels, TBs, dependencies, and buffers must satisfy compiled and device limits |
 | Cost model | Measured components record supported sizes and concurrency patterns; other ranges retain estimate provenance or missing status; full T_pred is recomputed under the current model |
+| Optional symmetric plans | In-place AG and AR tested on equal contiguous rank groups. Use automatic hierarchy and the required rails. See [per-link guide](per-link-v100.md). |
 | Repair comparison | Compare complete schedules under the same model, external request, and hard constraints; decisions outside the repair region stay fixed while timing propagates |
 | Termination | Time limits, round limits, or no-improvement evidence within a stated legal space; preserve the best accepted schedule and certificate scope |
 | Trace | One complete call after warmup; cross-device timing includes alignment error; primitive traces and full-call CUDA time are stored separately |

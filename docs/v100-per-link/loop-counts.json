@@ -1,0 +1,149 @@
+{
+  "ag-5495ac16": {
+    "channels": 2,
+    "chunks": 64,
+    "nv2": 768,
+    "slow_intra": 128,
+    "remote": 64
+  },
+  "ag-81914066": {
+    "channels": 8,
+    "chunks": 64,
+    "nv2": 768,
+    "slow_intra": 128,
+    "remote": 64
+  },
+  "ag-54eac456": {
+    "channels": 4,
+    "chunks": 64,
+    "nv2": 768,
+    "slow_intra": 128,
+    "remote": 64
+  },
+  "ag-f4854331": {
+    "channels": 2,
+    "chunks": 64,
+    "nv2": 384,
+    "slow_intra": 512,
+    "remote": 64
+  },
+  "ag-8d65e60f": {
+    "channels": 2,
+    "chunks": 64,
+    "nv2": 384,
+    "slow_intra": 512,
+    "remote": 64
+  },
+  "ag-055871bb": {
+    "channels": 8,
+    "chunks": 64,
+    "nv2": 384,
+    "slow_intra": 512,
+    "remote": 64
+  },
+  "ag-5d4f287c": {
+    "channels": 4,
+    "chunks": 64,
+    "nv2": 384,
+    "slow_intra": 512,
+    "remote": 64
+  },
+  "ag-155e5108": {
+    "channels": 8,
+    "chunks": 64,
+    "nv2": 384,
+    "slow_intra": 512,
+    "remote": 64
+  },
+  "ag-92392846": {
+    "channels": 4,
+    "chunks": 64,
+    "nv2": 384,
+    "slow_intra": 512,
+    "remote": 64
+  },
+  "ar-0071021b": {
+    "channels": 2,
+    "chunks": 32,
+    "nv2": 768,
+    "slow_intra": 128,
+    "remote": 64
+  },
+  "ar-25061772": {
+    "channels": 8,
+    "chunks": 32,
+    "nv2": 768,
+    "slow_intra": 128,
+    "remote": 64
+  },
+  "ar-c40aa9bf": {
+    "channels": 4,
+    "chunks": 32,
+    "nv2": 768,
+    "slow_intra": 128,
+    "remote": 64
+  },
+  "ar-75b0556c": {
+    "channels": 2,
+    "chunks": 32,
+    "nv2": 288,
+    "slow_intra": 608,
+    "remote": 64
+  },
+  "ar-8c9d3629": {
+    "channels": 2,
+    "chunks": 32,
+    "nv2": 384,
+    "slow_intra": 512,
+    "remote": 64
+  },
+  "ar-483683d8": {
+    "channels": 2,
+    "chunks": 32,
+    "nv2": 288,
+    "slow_intra": 608,
+    "remote": 64
+  },
+  "ar-eae9ad7d": {
+    "channels": 8,
+    "chunks": 32,
+    "nv2": 288,
+    "slow_intra": 608,
+    "remote": 64
+  },
+  "ar-91d9d948": {
+    "channels": 4,
+    "chunks": 32,
+    "nv2": 288,
+    "slow_intra": 608,
+    "remote": 64
+  },
+  "ar-a4c4fca9": {
+    "channels": 8,
+    "chunks": 32,
+    "nv2": 384,
+    "slow_intra": 512,
+    "remote": 64
+  },
+  "ar-2cd95cdd": {
+    "channels": 4,
+    "chunks": 32,
+    "nv2": 384,
+    "slow_intra": 512,
+    "remote": 64
+  },
+  "ar-98509966": {
+    "channels": 8,
+    "chunks": 32,
+    "nv2": 288,
+    "slow_intra": 608,
+    "remote": 64
+  },
+  "ar-4421ae8c": {
+    "channels": 4,
+    "chunks": 32,
+    "nv2": 288,
+    "slow_intra": 608,
+    "remote": 64
+  }
+}

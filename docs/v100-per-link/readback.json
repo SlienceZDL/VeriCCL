@@ -1,0 +1,52 @@
+{
+  "ag": {
+    "xml_sha256": "5495ac1689ba2996584c80c0cc234b624f9eb2f20c00c8b5292ac616247cd49b",
+    "model_version": "cost-fc4adf9a20d97352c322757d",
+    "predicted_us": 80875.05941923469,
+    "timing": {
+      "initial_synthesis_s": 0.0,
+      "online_measurement_s": 0.0,
+      "verification_s": 5.866915422026068,
+      "repair_s": 0.0,
+      "total_wall_s": 6.138274890137836,
+      "tuning_rounds": 0
+    },
+    "checks": {
+      "semantic": "valid",
+      "storage": "valid",
+      "endpoint": "valid",
+      "deadlock": "valid",
+      "xml": "valid",
+      "launch": "valid",
+      "compatibility": "valid",
+      "prediction": "valid"
+    },
+    "acceptance": "accepted",
+    "coverage": "partial"
+  },
+  "ar": {
+    "xml_sha256": "0071021b00d4b28b1cf2d8e11931c2999fc20e0bc2acbb29481e3d85f4f238b3",
+    "model_version": "cost-c864639756225d65a78e0f8a",
+    "predicted_us": 331782.18167522247,
+    "timing": {
+      "initial_synthesis_s": 0.0,
+      "online_measurement_s": 0.0,
+      "verification_s": 6.541536346776411,
+      "repair_s": 0.0,
+      "total_wall_s": 6.850663278950378,
+      "tuning_rounds": 0
+    },
+    "checks": {
+      "semantic": "valid",
+      "storage": "valid",
+      "endpoint": "valid",
+      "deadlock": "valid",
+      "xml": "valid",
+      "launch": "valid",
+      "compatibility": "valid",
+      "prediction": "valid"
+    },
+    "acceptance": "accepted",
+    "coverage": "partial"
+  }
+}

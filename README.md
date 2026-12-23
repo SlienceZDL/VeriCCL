@@ -2,6 +2,11 @@
 
 VeriCCL synthesizes, verifies, and tunes AllGather and AllReduce schedules. It uses SCIP and produces XML for the bundled MSCCL runtime.
 
+The [per-link calibration and V100 guide](docs/per-link-v100.md) (中文) covers
+directed measurements, Simple buffer rounds, multi-channel schedules, model
+reuse with `solve --model`, and independent in-place bandwidth comparisons.
+These features are opt-in. Existing input files remain valid.
+
 ## Environment
 
 Use Linux with Git, Make, and the following dependency ranges. Choose a CUDA-compatible host compiler and NVIDIA driver.

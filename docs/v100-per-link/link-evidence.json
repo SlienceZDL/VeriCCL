@@ -1,0 +1,1815 @@
+{
+  "measured_parameter_order": [
+    "min_bytes",
+    "max_bytes",
+    "alpha_us",
+    "beta_us_per_byte"
+  ],
+  "runs": {
+    "pdar": {
+      "xml_sha256": "75b0556c41c8240315e092807d8c2c842cf3b623022ffa09b8f27e761749c2a3",
+      "model": "cost-1b2b4c6a1c53974958658981",
+      "HCA": "ib_0",
+      "timing": {
+        "initial_synthesis_s": 24.80166285787709,
+        "online_measurement_s": 458.98518719384447,
+        "verification_s": 46.29484745999798,
+        "repair_s": 2.757088467013091,
+        "total_wall_s": 533.7347524987999,
+        "tuning_rounds": 1
+      },
+      "coverage": "partial",
+      "acceptance": "accepted",
+      "checks": {
+        "semantic": "valid",
+        "storage": "valid",
+        "endpoint": "valid",
+        "deadlock": "valid",
+        "xml": "valid",
+        "launch": "valid",
+        "compatibility": "valid",
+        "prediction": "valid"
+      },
+      "tuning_rounds": 1,
+      "calibration": {
+        "enabled": true,
+        "launches": 6,
+        "warmup_iterations": 3,
+        "timed_iterations": 6,
+        "max_rounds": 3,
+        "max_cv": 0.05,
+        "max_relative_fit_error": 0.1,
+        "job_timeout_s": 120,
+        "payload_sizes": [],
+        "chain_steps": 2,
+        "chain_max_bytes": 16777216,
+        "equivalence_classes": true,
+        "granularity": "per_link",
+        "mode_limit": 6,
+        "mode_passes": 1,
+        "candidate_limit": 2
+      },
+      "plans": [
+        {
+          "policy": "bounded",
+          "payload_bytes": [
+            2097152,
+            4194304,
+            8388608
+          ],
+          "singles": 288,
+          "eligible_modes": 2152,
+          "selected_modes": 6,
+          "omitted_modes": 2146
+        }
+      ],
+      "rechecked_hosts": [],
+      "analysis": [
+        "opportunities"
+      ],
+      "repairs": [
+        "no_proposal"
+      ],
+      "requests": [
+        {
+          "requested_count": 288,
+          "measured_count": 287,
+          "missing": [
+            "link:8:0"
+          ],
+          "requested_modes": 6,
+          "qualified_modes": 5,
+          "coverage": "partial",
+          "observations": 888,
+          "confirmations": 0,
+          "status": "completed"
+        }
+      ],
+      "hosts": {
+        "node4": {
+          "ib_0": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          },
+          "ib_2": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "2.5 GT/s PCIe",
+            "device/current_link_width": "4"
+          }
+        },
+        "node3": {
+          "ib_0": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          },
+          "ib_2": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          }
+        }
+      },
+      "resources": {
+        "h0-nic0-rx": {
+          "bytes_per_us": 3040.1724810983433,
+          "max_measured_flows": 2,
+          "nominal": false
+        },
+        "h0-nic0-tx": {
+          "bytes_per_us": 3164.100521487689,
+          "max_measured_flows": 2,
+          "nominal": false
+        },
+        "h0-staging": {
+          "bytes_per_us": 3474.690666207445,
+          "max_measured_flows": 4,
+          "nominal": false
+        },
+        "h1-nic0-rx": {
+          "bytes_per_us": 3164.100521487689,
+          "max_measured_flows": 2,
+          "nominal": false
+        },
+        "h1-nic0-tx": {
+          "bytes_per_us": 3040.1724810983433,
+          "max_measured_flows": 2,
+          "nominal": false
+        },
+        "h1-staging": {
+          "bytes_per_us": 3474.690666207445,
+          "max_measured_flows": 4,
+          "nominal": false
+        }
+      },
+      "confirmed_local_points": 0,
+      "measured_counts": {
+        "copy": 16,
+        "link": 127,
+        "reduce": 16,
+        "rrc": 128
+      },
+      "measured_parameters": {
+        "link:0:1": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            3.883385510574656e-05
+          ]
+        ],
+        "link:0:2": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            3.88110815201981e-05
+          ]
+        ],
+        "link:0:4": [
+          [
+            2097152,
+            8388608,
+            3.0761170450666526,
+            8.357288085148155e-05
+          ]
+        ],
+        "link:0:8": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            0.0004600047971898945
+          ]
+        ],
+        "link:15:7": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            0.00032892870592615963
+          ]
+        ],
+        "link:1:3": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            3.8804664809999304e-05
+          ]
+        ],
+        "link:2:0": [
+          [
+            2097152,
+            8388608,
+            6.355051546638829,
+            4.170592487778434e-05
+          ]
+        ],
+        "link:3:1": [
+          [
+            2097152,
+            8388608,
+            4.251058975819188,
+            4.1057355255276595e-05
+          ]
+        ],
+        "link:7:15": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            0.00038264102217809126
+          ]
+        ],
+        "rrc:0:8": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            0.0004534863855234001
+          ]
+        ],
+        "rrc:8:0": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            0.000458142885938931
+          ]
+        ]
+      }
+    },
+    "fitaglive": {
+      "xml_sha256": "5495ac1689ba2996584c80c0cc234b624f9eb2f20c00c8b5292ac616247cd49b",
+      "model": "cost-b09963672168904da8aff078",
+      "HCA": "ib_0",
+      "timing": {
+        "initial_synthesis_s": 13.26619476499036,
+        "online_measurement_s": 245.15473246295005,
+        "verification_s": 80.24241747590713,
+        "repair_s": 0.0,
+        "total_wall_s": 339.17050879704766,
+        "tuning_rounds": 1
+      },
+      "coverage": "partial",
+      "acceptance": "accepted",
+      "checks": {
+        "semantic": "valid",
+        "storage": "valid",
+        "endpoint": "valid",
+        "deadlock": "valid",
+        "xml": "valid",
+        "launch": "valid",
+        "compatibility": "valid",
+        "prediction": "valid"
+      },
+      "tuning_rounds": 1,
+      "calibration": {
+        "enabled": true,
+        "launches": 6,
+        "warmup_iterations": 3,
+        "timed_iterations": 6,
+        "max_rounds": 3,
+        "max_cv": 0.05,
+        "max_relative_fit_error": 0.1,
+        "job_timeout_s": 120,
+        "payload_sizes": [],
+        "chain_steps": 2,
+        "chain_max_bytes": 16777216,
+        "equivalence_classes": true,
+        "granularity": "per_link",
+        "mode_limit": 6,
+        "mode_passes": 1,
+        "candidate_limit": 2
+      },
+      "plans": [
+        {
+          "policy": "bounded",
+          "payload_bytes": [
+            524288,
+            1048576,
+            2097152
+          ],
+          "singles": 144,
+          "eligible_modes": 199,
+          "selected_modes": 6,
+          "omitted_modes": 193
+        }
+      ],
+      "rechecked_hosts": [],
+      "analysis": [
+        "budget_exhausted"
+      ],
+      "repairs": [],
+      "requests": [
+        {
+          "requested_count": 144,
+          "measured_count": 127,
+          "missing": [
+            "copy:0",
+            "copy:1",
+            "copy:10",
+            "copy:11",
+            "copy:12",
+            "copy:13",
+            "copy:14",
+            "copy:15",
+            "copy:2",
+            "copy:3",
+            "copy:4",
+            "copy:5",
+            "copy:6",
+            "copy:7",
+            "copy:8",
+            "copy:9",
+            "link:2:0"
+          ],
+          "requested_modes": 6,
+          "qualified_modes": 5,
+          "coverage": "partial",
+          "observations": 514,
+          "confirmations": 56,
+          "status": "completed"
+        }
+      ],
+      "hosts": {
+        "node4": {
+          "ib_0": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          },
+          "ib_2": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "2.5 GT/s PCIe",
+            "device/current_link_width": "4"
+          }
+        },
+        "node3": {
+          "ib_0": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          },
+          "ib_2": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          }
+        }
+      },
+      "resources": {
+        "h0-nic0-rx": {
+          "bytes_per_us": 3134.026545270626,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h0-nic0-tx": {
+          "bytes_per_us": 3386.49012541423,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h0-staging": {
+          "bytes_per_us": 3386.49012541423,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h1-nic0-rx": {
+          "bytes_per_us": 3386.49012541423,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h1-nic0-tx": {
+          "bytes_per_us": 3134.026545270626,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h1-staging": {
+          "bytes_per_us": 3386.49012541423,
+          "max_measured_flows": 1,
+          "nominal": false
+        }
+      },
+      "confirmed_local_points": 0,
+      "measured_counts": {
+        "link": 127
+      },
+      "measured_parameters": {
+        "link:0:1": [
+          [
+            524288,
+            2097152,
+            0.9185552226180806,
+            3.78304803308711e-05
+          ]
+        ],
+        "link:0:2": [
+          [
+            524288,
+            2097152,
+            1.3852295159612402,
+            3.746779589221769e-05
+          ]
+        ],
+        "link:0:4": [
+          [
+            524288,
+            2097152,
+            2.7166916471316935,
+            8.362910887050667e-05
+          ]
+        ],
+        "link:0:8": [
+          [
+            524288,
+            2097152,
+            0.0,
+            0.00043323179364062757
+          ]
+        ],
+        "link:15:7": [
+          [
+            524288,
+            2097152,
+            0.357648830479947,
+            0.0003190783439626703
+          ]
+        ],
+        "link:1:3": [
+          [
+            524288,
+            2097152,
+            0.7678808961184896,
+            3.7924097365512704e-05
+          ]
+        ],
+        "link:3:1": [
+          [
+            524288,
+            2097152,
+            1.519301704372211,
+            4.058020456269459e-05
+          ]
+        ],
+        "link:7:15": [
+          [
+            524288,
+            2097152,
+            0.0,
+            0.00038074834389160446
+          ]
+        ],
+        "link:8:0": [
+          [
+            524288,
+            2097152,
+            0.0,
+            0.0004260178647853474
+          ]
+        ]
+      }
+    },
+    "dualactual": {
+      "xml_sha256": "82adff82607e9c438172403689c18198e5db17adda38deb6d3c90f1c0033a63a",
+      "model": "cost-4bc175acf1be7508f0745294",
+      "HCA": "ib_0,ib_2",
+      "timing": {
+        "initial_synthesis_s": 0.8796363789588213,
+        "online_measurement_s": 72.49827180197462,
+        "verification_s": 0.7939364542253315,
+        "repair_s": 0.0,
+        "total_wall_s": 74.2527781589888,
+        "tuning_rounds": 0
+      },
+      "coverage": "partial",
+      "acceptance": "accepted",
+      "checks": {
+        "semantic": "valid",
+        "storage": "valid",
+        "endpoint": "valid",
+        "deadlock": "valid",
+        "xml": "valid",
+        "launch": "valid",
+        "compatibility": "valid",
+        "prediction": "valid"
+      },
+      "tuning_rounds": 0,
+      "calibration": {
+        "enabled": true,
+        "launches": 8,
+        "warmup_iterations": 5,
+        "timed_iterations": 10,
+        "max_rounds": 3,
+        "max_cv": 0.05,
+        "max_relative_fit_error": 0.1,
+        "job_timeout_s": 120,
+        "payload_sizes": [],
+        "chain_steps": 8,
+        "chain_max_bytes": 4194304,
+        "equivalence_classes": true,
+        "granularity": "per_link",
+        "mode_limit": 2,
+        "mode_passes": 1,
+        "candidate_limit": 2
+      },
+      "plans": [
+        {
+          "policy": "bounded",
+          "payload_bytes": [
+            524288,
+            1048576,
+            2097152
+          ],
+          "singles": 16,
+          "eligible_modes": 15,
+          "selected_modes": 2,
+          "omitted_modes": 13
+        }
+      ],
+      "rechecked_hosts": [],
+      "analysis": [],
+      "repairs": [],
+      "requests": [
+        {
+          "requested_count": 16,
+          "measured_count": 12,
+          "missing": [
+            "copy:0",
+            "copy:1",
+            "copy:2",
+            "copy:3"
+          ],
+          "requested_modes": 2,
+          "qualified_modes": 1,
+          "coverage": "partial",
+          "observations": 54,
+          "confirmations": 0,
+          "status": "completed"
+        }
+      ],
+      "hosts": {
+        "node4": {
+          "ib_0": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          },
+          "ib_2": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "2.5 GT/s PCIe",
+            "device/current_link_width": "4"
+          }
+        },
+        "node3": {
+          "ib_0": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          },
+          "ib_2": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          }
+        }
+      },
+      "resources": {
+        "h0-nic0-rx": {
+          "bytes_per_us": 861.8544673474038,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h0-nic0-tx": {
+          "bytes_per_us": 856.72407162567,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h0-staging": {
+          "bytes_per_us": 861.8544673474038,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h1-nic0-rx": {
+          "bytes_per_us": 856.72407162567,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h1-nic0-tx": {
+          "bytes_per_us": 861.8544673474038,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h1-staging": {
+          "bytes_per_us": 861.8544673474038,
+          "max_measured_flows": 1,
+          "nominal": false
+        }
+      },
+      "confirmed_local_points": 0,
+      "measured_counts": {
+        "link": 12
+      },
+      "measured_parameters": {
+        "link:0:1": [
+          [
+            524288,
+            2097152,
+            0.0,
+            3.788531912302007e-05
+          ]
+        ],
+        "link:0:2": [
+          [
+            524288,
+            2097152,
+            11.438336061505982,
+            0.0011672369589224426
+          ]
+        ],
+        "link:1:3": [
+          [
+            524288,
+            2097152,
+            11.424920407174453,
+            0.0011677957868532704
+          ]
+        ],
+        "link:2:0": [
+          [
+            524288,
+            2097152,
+            14.483194093475433,
+            0.0011602887005711967
+          ]
+        ],
+        "link:3:1": [
+          [
+            524288,
+            2097152,
+            12.622200263145713,
+            0.0011619998748180972
+          ]
+        ]
+      }
+    },
+    "dualreuse": {
+      "xml_sha256": "82adff82607e9c438172403689c18198e5db17adda38deb6d3c90f1c0033a63a",
+      "model": "cost-4bc175acf1be7508f0745294",
+      "HCA": "ib_0,ib_2",
+      "timing": {
+        "initial_synthesis_s": 0.8797049769200385,
+        "online_measurement_s": 40.623286358080804,
+        "verification_s": 0.7575575551018119,
+        "repair_s": 0.0,
+        "total_wall_s": 42.339978414122015,
+        "tuning_rounds": 0
+      },
+      "coverage": "partial",
+      "acceptance": "accepted",
+      "checks": {
+        "semantic": "valid",
+        "storage": "valid",
+        "endpoint": "valid",
+        "deadlock": "valid",
+        "xml": "valid",
+        "launch": "valid",
+        "compatibility": "valid",
+        "prediction": "valid"
+      },
+      "tuning_rounds": 0,
+      "calibration": {
+        "enabled": true,
+        "launches": 8,
+        "warmup_iterations": 5,
+        "timed_iterations": 10,
+        "max_rounds": 3,
+        "max_cv": 0.05,
+        "max_relative_fit_error": 0.1,
+        "job_timeout_s": 120,
+        "payload_sizes": [],
+        "chain_steps": 8,
+        "chain_max_bytes": 4194304,
+        "equivalence_classes": true,
+        "granularity": "per_link",
+        "mode_limit": 0,
+        "mode_passes": 1,
+        "candidate_limit": 2
+      },
+      "plans": [
+        {
+          "policy": "bounded",
+          "payload_bytes": [
+            524288,
+            1048576,
+            2097152
+          ],
+          "singles": 4,
+          "eligible_modes": 14,
+          "selected_modes": 0,
+          "omitted_modes": 14
+        }
+      ],
+      "rechecked_hosts": [
+        2
+      ],
+      "analysis": [],
+      "repairs": [],
+      "requests": [
+        {
+          "requested_count": 4,
+          "measured_count": 0,
+          "missing": [
+            "copy:0",
+            "copy:1",
+            "copy:2",
+            "copy:3"
+          ],
+          "requested_modes": 0,
+          "qualified_modes": 0,
+          "coverage": "partial",
+          "observations": 12,
+          "confirmations": 0,
+          "status": "completed"
+        }
+      ],
+      "hosts": {
+        "node4": {
+          "ib_0": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          },
+          "ib_2": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "2.5 GT/s PCIe",
+            "device/current_link_width": "4"
+          }
+        },
+        "node3": {
+          "ib_0": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          },
+          "ib_2": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          }
+        }
+      },
+      "resources": {
+        "h0-nic0-rx": {
+          "bytes_per_us": 861.8544673474038,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h0-nic0-tx": {
+          "bytes_per_us": 856.72407162567,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h0-staging": {
+          "bytes_per_us": 861.8544673474038,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h1-nic0-rx": {
+          "bytes_per_us": 856.72407162567,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h1-nic0-tx": {
+          "bytes_per_us": 861.8544673474038,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h1-staging": {
+          "bytes_per_us": 861.8544673474038,
+          "max_measured_flows": 1,
+          "nominal": false
+        }
+      },
+      "confirmed_local_points": 0,
+      "measured_counts": {
+        "link": 12
+      },
+      "measured_parameters": {
+        "link:0:1": [
+          [
+            524288,
+            2097152,
+            0.0,
+            3.788531912302007e-05
+          ]
+        ],
+        "link:0:2": [
+          [
+            524288,
+            2097152,
+            11.438336061505982,
+            0.0011672369589224426
+          ]
+        ],
+        "link:1:3": [
+          [
+            524288,
+            2097152,
+            11.424920407174453,
+            0.0011677957868532704
+          ]
+        ],
+        "link:2:0": [
+          [
+            524288,
+            2097152,
+            14.483194093475433,
+            0.0011602887005711967
+          ]
+        ],
+        "link:3:1": [
+          [
+            524288,
+            2097152,
+            12.622200263145713,
+            0.0011619998748180972
+          ]
+        ]
+      }
+    },
+    "arcomplete": {
+      "xml_sha256": "0071021b00d4b28b1cf2d8e11931c2999fc20e0bc2acbb29481e3d85f4f238b3",
+      "model": "cost-c864639756225d65a78e0f8a",
+      "HCA": "ib_0",
+      "timing": {
+        "initial_synthesis_s": 35.54763933387585,
+        "online_measurement_s": 13.21103315288201,
+        "verification_s": 68.08010486909188,
+        "repair_s": 0.0,
+        "total_wall_s": 118.04478807700798,
+        "tuning_rounds": 0
+      },
+      "coverage": "partial",
+      "acceptance": "accepted",
+      "checks": {
+        "semantic": "valid",
+        "storage": "valid",
+        "endpoint": "valid",
+        "deadlock": "valid",
+        "xml": "valid",
+        "launch": "valid",
+        "compatibility": "valid",
+        "prediction": "valid"
+      },
+      "tuning_rounds": 0,
+      "calibration": {
+        "enabled": true,
+        "launches": 6,
+        "warmup_iterations": 3,
+        "timed_iterations": 6,
+        "max_rounds": 3,
+        "max_cv": 0.05,
+        "max_relative_fit_error": 0.1,
+        "job_timeout_s": 120,
+        "payload_sizes": [],
+        "chain_steps": 2,
+        "chain_max_bytes": 16777216,
+        "equivalence_classes": true,
+        "granularity": "per_link",
+        "mode_limit": 0,
+        "mode_passes": 1,
+        "candidate_limit": 2
+      },
+      "plans": [
+        {
+          "policy": "bounded",
+          "payload_bytes": [
+            2097152,
+            4194304,
+            8388608
+          ],
+          "singles": 1,
+          "eligible_modes": 3336,
+          "selected_modes": 0,
+          "omitted_modes": 3336
+        }
+      ],
+      "rechecked_hosts": [
+        2
+      ],
+      "analysis": [],
+      "repairs": [],
+      "requests": [
+        {
+          "requested_count": 1,
+          "measured_count": 1,
+          "missing": [],
+          "requested_modes": 0,
+          "qualified_modes": 0,
+          "coverage": "requested",
+          "observations": 3,
+          "confirmations": 0,
+          "status": "completed"
+        }
+      ],
+      "hosts": {
+        "node4": {
+          "ib_0": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          },
+          "ib_2": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "2.5 GT/s PCIe",
+            "device/current_link_width": "4"
+          }
+        },
+        "node3": {
+          "ib_0": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          },
+          "ib_2": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          }
+        }
+      },
+      "resources": {
+        "h0-nic0-rx": {
+          "bytes_per_us": 3040.1724810983433,
+          "max_measured_flows": 2,
+          "nominal": false
+        },
+        "h0-nic0-tx": {
+          "bytes_per_us": 3164.100521487689,
+          "max_measured_flows": 2,
+          "nominal": false
+        },
+        "h0-staging": {
+          "bytes_per_us": 3474.690666207445,
+          "max_measured_flows": 4,
+          "nominal": false
+        },
+        "h1-nic0-rx": {
+          "bytes_per_us": 3164.100521487689,
+          "max_measured_flows": 2,
+          "nominal": false
+        },
+        "h1-nic0-tx": {
+          "bytes_per_us": 3040.1724810983433,
+          "max_measured_flows": 2,
+          "nominal": false
+        },
+        "h1-staging": {
+          "bytes_per_us": 3474.690666207445,
+          "max_measured_flows": 4,
+          "nominal": false
+        }
+      },
+      "confirmed_local_points": 0,
+      "measured_counts": {
+        "copy": 16,
+        "link": 128,
+        "reduce": 16,
+        "rrc": 128
+      },
+      "measured_parameters": {
+        "link:0:1": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            3.883385510574656e-05
+          ]
+        ],
+        "link:0:2": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            3.88110815201981e-05
+          ]
+        ],
+        "link:0:4": [
+          [
+            2097152,
+            8388608,
+            3.0761170450666526,
+            8.357288085148155e-05
+          ]
+        ],
+        "link:0:8": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            0.0004600047971898945
+          ]
+        ],
+        "link:15:7": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            0.00032892870592615963
+          ]
+        ],
+        "link:1:3": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            3.8804664809999304e-05
+          ]
+        ],
+        "link:2:0": [
+          [
+            2097152,
+            8388608,
+            6.355051546638829,
+            4.170592487778434e-05
+          ]
+        ],
+        "link:3:1": [
+          [
+            2097152,
+            8388608,
+            4.251058975819188,
+            4.1057355255276595e-05
+          ]
+        ],
+        "link:7:15": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            0.00038264102217809126
+          ]
+        ],
+        "link:8:0": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            0.00044613391989214404
+          ]
+        ],
+        "rrc:0:8": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            0.0004534863855234001
+          ]
+        ],
+        "rrc:8:0": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            0.000458142885938931
+          ]
+        ]
+      }
+    },
+    "agcomplete": {
+      "xml_sha256": "5495ac1689ba2996584c80c0cc234b624f9eb2f20c00c8b5292ac616247cd49b",
+      "model": "cost-fc4adf9a20d97352c322757d",
+      "HCA": "ib_0",
+      "timing": {
+        "initial_synthesis_s": 13.130833753151819,
+        "online_measurement_s": 56.59197724494152,
+        "verification_s": 76.75931521109305,
+        "repair_s": 0.0,
+        "total_wall_s": 146.8880007569678,
+        "tuning_rounds": 0
+      },
+      "coverage": "partial",
+      "acceptance": "accepted",
+      "checks": {
+        "semantic": "valid",
+        "storage": "valid",
+        "endpoint": "valid",
+        "deadlock": "valid",
+        "xml": "valid",
+        "launch": "valid",
+        "compatibility": "valid",
+        "prediction": "valid"
+      },
+      "tuning_rounds": 0,
+      "calibration": {
+        "enabled": true,
+        "launches": 6,
+        "warmup_iterations": 3,
+        "timed_iterations": 6,
+        "max_rounds": 3,
+        "max_cv": 0.05,
+        "max_relative_fit_error": 0.1,
+        "job_timeout_s": 120,
+        "payload_sizes": [],
+        "chain_steps": 2,
+        "chain_max_bytes": 16777216,
+        "equivalence_classes": true,
+        "granularity": "per_link",
+        "mode_limit": 0,
+        "mode_passes": 1,
+        "candidate_limit": 2
+      },
+      "plans": [
+        {
+          "policy": "bounded",
+          "payload_bytes": [
+            524288,
+            1048576,
+            2097152
+          ],
+          "singles": 17,
+          "eligible_modes": 194,
+          "selected_modes": 0,
+          "omitted_modes": 194
+        }
+      ],
+      "rechecked_hosts": [
+        2
+      ],
+      "analysis": [],
+      "repairs": [],
+      "requests": [
+        {
+          "requested_count": 17,
+          "measured_count": 17,
+          "missing": [],
+          "requested_modes": 0,
+          "qualified_modes": 0,
+          "coverage": "requested",
+          "observations": 51,
+          "confirmations": 48,
+          "status": "completed"
+        }
+      ],
+      "hosts": {
+        "node4": {
+          "ib_0": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          },
+          "ib_2": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "2.5 GT/s PCIe",
+            "device/current_link_width": "4"
+          }
+        },
+        "node3": {
+          "ib_0": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          },
+          "ib_2": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          }
+        }
+      },
+      "resources": {
+        "h0-nic0-rx": {
+          "bytes_per_us": 3134.026545270626,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h0-nic0-tx": {
+          "bytes_per_us": 3386.49012541423,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h0-staging": {
+          "bytes_per_us": 3386.49012541423,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h1-nic0-rx": {
+          "bytes_per_us": 3386.49012541423,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h1-nic0-tx": {
+          "bytes_per_us": 3134.026545270626,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h1-staging": {
+          "bytes_per_us": 3386.49012541423,
+          "max_measured_flows": 1,
+          "nominal": false
+        }
+      },
+      "confirmed_local_points": 16,
+      "measured_counts": {
+        "copy": 16,
+        "link": 128
+      },
+      "measured_parameters": {
+        "link:0:1": [
+          [
+            524288,
+            2097152,
+            0.9185552226180806,
+            3.78304803308711e-05
+          ]
+        ],
+        "link:0:2": [
+          [
+            524288,
+            2097152,
+            1.3852295159612402,
+            3.746779589221769e-05
+          ]
+        ],
+        "link:0:4": [
+          [
+            524288,
+            2097152,
+            2.7166916471316935,
+            8.362910887050667e-05
+          ]
+        ],
+        "link:0:8": [
+          [
+            524288,
+            2097152,
+            0.0,
+            0.00043323179364062757
+          ]
+        ],
+        "link:15:7": [
+          [
+            524288,
+            2097152,
+            0.357648830479947,
+            0.0003190783439626703
+          ]
+        ],
+        "link:1:3": [
+          [
+            524288,
+            2097152,
+            0.7678808961184896,
+            3.7924097365512704e-05
+          ]
+        ],
+        "link:2:0": [
+          [
+            524288,
+            2097152,
+            1.4718416564984862,
+            4.060183457672453e-05
+          ]
+        ],
+        "link:3:1": [
+          [
+            524288,
+            2097152,
+            1.519301704372211,
+            4.058020456269459e-05
+          ]
+        ],
+        "link:7:15": [
+          [
+            524288,
+            2097152,
+            0.0,
+            0.00038074834389160446
+          ]
+        ],
+        "link:8:0": [
+          [
+            524288,
+            2097152,
+            0.0,
+            0.0004260178647853474
+          ]
+        ]
+      }
+    },
+    "replayar": {
+      "xml_sha256": "0071021b00d4b28b1cf2d8e11931c2999fc20e0bc2acbb29481e3d85f4f238b3",
+      "model": "cost-c864639756225d65a78e0f8a",
+      "HCA": "ib_0",
+      "timing": {
+        "initial_synthesis_s": 35.63490217295475,
+        "online_measurement_s": 0.0,
+        "verification_s": 73.66729292180389,
+        "repair_s": 3.9942092089913785,
+        "total_wall_s": 113.81544328690507,
+        "tuning_rounds": 1
+      },
+      "coverage": "partial",
+      "acceptance": "accepted",
+      "checks": {
+        "semantic": "valid",
+        "storage": "valid",
+        "endpoint": "valid",
+        "deadlock": "valid",
+        "xml": "valid",
+        "launch": "valid",
+        "compatibility": "valid",
+        "prediction": "valid"
+      },
+      "tuning_rounds": 1,
+      "calibration": {
+        "enabled": false,
+        "launches": 6,
+        "warmup_iterations": 3,
+        "timed_iterations": 6,
+        "max_rounds": 3,
+        "max_cv": 0.05,
+        "max_relative_fit_error": 0.1,
+        "job_timeout_s": 120,
+        "payload_sizes": [],
+        "chain_steps": 2,
+        "chain_max_bytes": 16777216,
+        "equivalence_classes": true,
+        "granularity": "per_link",
+        "mode_limit": 6,
+        "mode_passes": 1,
+        "candidate_limit": 2
+      },
+      "plans": [],
+      "rechecked_hosts": [],
+      "analysis": [
+        "opportunities"
+      ],
+      "repairs": [
+        "no_proposal"
+      ],
+      "requests": [],
+      "hosts": {
+        "node4": {
+          "ib_0": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          },
+          "ib_2": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "2.5 GT/s PCIe",
+            "device/current_link_width": "4"
+          }
+        },
+        "node3": {
+          "ib_0": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          },
+          "ib_2": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          }
+        }
+      },
+      "resources": {
+        "h0-nic0-rx": {
+          "bytes_per_us": 3040.1724810983433,
+          "max_measured_flows": 2,
+          "nominal": false
+        },
+        "h0-nic0-tx": {
+          "bytes_per_us": 3164.100521487689,
+          "max_measured_flows": 2,
+          "nominal": false
+        },
+        "h0-staging": {
+          "bytes_per_us": 3474.690666207445,
+          "max_measured_flows": 4,
+          "nominal": false
+        },
+        "h1-nic0-rx": {
+          "bytes_per_us": 3164.100521487689,
+          "max_measured_flows": 2,
+          "nominal": false
+        },
+        "h1-nic0-tx": {
+          "bytes_per_us": 3040.1724810983433,
+          "max_measured_flows": 2,
+          "nominal": false
+        },
+        "h1-staging": {
+          "bytes_per_us": 3474.690666207445,
+          "max_measured_flows": 4,
+          "nominal": false
+        }
+      },
+      "confirmed_local_points": 0,
+      "measured_counts": {
+        "copy": 16,
+        "link": 128,
+        "reduce": 16,
+        "rrc": 128
+      },
+      "measured_parameters": {
+        "link:0:1": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            3.883385510574656e-05
+          ]
+        ],
+        "link:0:2": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            3.88110815201981e-05
+          ]
+        ],
+        "link:0:4": [
+          [
+            2097152,
+            8388608,
+            3.0761170450666526,
+            8.357288085148155e-05
+          ]
+        ],
+        "link:0:8": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            0.0004600047971898945
+          ]
+        ],
+        "link:15:7": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            0.00032892870592615963
+          ]
+        ],
+        "link:1:3": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            3.8804664809999304e-05
+          ]
+        ],
+        "link:2:0": [
+          [
+            2097152,
+            8388608,
+            6.355051546638829,
+            4.170592487778434e-05
+          ]
+        ],
+        "link:3:1": [
+          [
+            2097152,
+            8388608,
+            4.251058975819188,
+            4.1057355255276595e-05
+          ]
+        ],
+        "link:7:15": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            0.00038264102217809126
+          ]
+        ],
+        "link:8:0": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            0.00044613391989214404
+          ]
+        ],
+        "rrc:0:8": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            0.0004534863855234001
+          ]
+        ],
+        "rrc:8:0": [
+          [
+            2097152,
+            8388608,
+            0.0,
+            0.000458142885938931
+          ]
+        ]
+      }
+    },
+    "replayag": {
+      "xml_sha256": "5495ac1689ba2996584c80c0cc234b624f9eb2f20c00c8b5292ac616247cd49b",
+      "model": "cost-fc4adf9a20d97352c322757d",
+      "HCA": "ib_0",
+      "timing": {
+        "initial_synthesis_s": 13.083564850036055,
+        "online_measurement_s": 0.0,
+        "verification_s": 80.27500579622574,
+        "repair_s": 2.2610684589017183,
+        "total_wall_s": 96.08801779313944,
+        "tuning_rounds": 1
+      },
+      "coverage": "partial",
+      "acceptance": "accepted",
+      "checks": {
+        "semantic": "valid",
+        "storage": "valid",
+        "endpoint": "valid",
+        "deadlock": "valid",
+        "xml": "valid",
+        "launch": "valid",
+        "compatibility": "valid",
+        "prediction": "valid"
+      },
+      "tuning_rounds": 1,
+      "calibration": {
+        "enabled": false,
+        "launches": 6,
+        "warmup_iterations": 3,
+        "timed_iterations": 6,
+        "max_rounds": 3,
+        "max_cv": 0.05,
+        "max_relative_fit_error": 0.1,
+        "job_timeout_s": 120,
+        "payload_sizes": [],
+        "chain_steps": 2,
+        "chain_max_bytes": 16777216,
+        "equivalence_classes": true,
+        "granularity": "per_link",
+        "mode_limit": 6,
+        "mode_passes": 1,
+        "candidate_limit": 2
+      },
+      "plans": [],
+      "rechecked_hosts": [],
+      "analysis": [
+        "opportunities"
+      ],
+      "repairs": [
+        "no_proposal"
+      ],
+      "requests": [],
+      "hosts": {
+        "node4": {
+          "ib_0": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          },
+          "ib_2": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "2.5 GT/s PCIe",
+            "device/current_link_width": "4"
+          }
+        },
+        "node3": {
+          "ib_0": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          },
+          "ib_2": {
+            "ports/1/rate": "100 Gb/sec (4X EDR)",
+            "ports/1/state": "4: ACTIVE",
+            "device/current_link_speed": "8.0 GT/s PCIe",
+            "device/current_link_width": "16"
+          }
+        }
+      },
+      "resources": {
+        "h0-nic0-rx": {
+          "bytes_per_us": 3134.026545270626,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h0-nic0-tx": {
+          "bytes_per_us": 3386.49012541423,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h0-staging": {
+          "bytes_per_us": 3386.49012541423,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h1-nic0-rx": {
+          "bytes_per_us": 3386.49012541423,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h1-nic0-tx": {
+          "bytes_per_us": 3134.026545270626,
+          "max_measured_flows": 1,
+          "nominal": false
+        },
+        "h1-staging": {
+          "bytes_per_us": 3386.49012541423,
+          "max_measured_flows": 1,
+          "nominal": false
+        }
+      },
+      "confirmed_local_points": 0,
+      "measured_counts": {
+        "copy": 16,
+        "link": 128
+      },
+      "measured_parameters": {
+        "link:0:1": [
+          [
+            524288,
+            2097152,
+            0.9185552226180806,
+            3.78304803308711e-05
+          ]
+        ],
+        "link:0:2": [
+          [
+            524288,
+            2097152,
+            1.3852295159612402,
+            3.746779589221769e-05
+          ]
+        ],
+        "link:0:4": [
+          [
+            524288,
+            2097152,
+            2.7166916471316935,
+            8.362910887050667e-05
+          ]
+        ],
+        "link:0:8": [
+          [
+            524288,
+            2097152,
+            0.0,
+            0.00043323179364062757
+          ]
+        ],
+        "link:15:7": [
+          [
+            524288,
+            2097152,
+            0.357648830479947,
+            0.0003190783439626703
+          ]
+        ],
+        "link:1:3": [
+          [
+            524288,
+            2097152,
+            0.7678808961184896,
+            3.7924097365512704e-05
+          ]
+        ],
+        "link:2:0": [
+          [
+            524288,
+            2097152,
+            1.4718416564984862,
+            4.060183457672453e-05
+          ]
+        ],
+        "link:3:1": [
+          [
+            524288,
+            2097152,
+            1.519301704372211,
+            4.058020456269459e-05
+          ]
+        ],
+        "link:7:15": [
+          [
+            524288,
+            2097152,
+            0.0,
+            0.00038074834389160446
+          ]
+        ],
+        "link:8:0": [
+          [
+            524288,
+            2097152,
+            0.0,
+            0.0004260178647853474
+          ]
+        ]
+      }
+    }
+  },
+  "hca_ag_256MiB_B4MiB": {
+    "ib_0": {
+      "sha256": "8d65e60f2c94b88899bd2620cdf867238423a9853ed56c19f3409355ee60686f",
+      "samples": [
+        [
+          355400.0,
+          0.76
+        ],
+        [
+          361806.0,
+          0.74
+        ],
+        [
+          375188.0,
+          0.72
+        ],
+        [
+          349091.0,
+          0.77
+        ],
+        [
+          366624.0,
+          0.73
+        ]
+      ],
+      "algbw": 0.74,
+      "wrong": 0,
+      "settings": [
+        "# nThread 1 nGpus 1 minBytes 268435456 maxBytes 268435456 step: 1048576(bytes) warmup iters: 3 iters: 5 agg iters: 1 validation: 1 graph: 0",
+        "NCCL version 2.12.12.MSCCL.0.7.4+cuda12.8",
+        "MSCCL,RING"
+      ]
+    },
+    "ib_0,ib_2": {
+      "sha256": "8d65e60f2c94b88899bd2620cdf867238423a9853ed56c19f3409355ee60686f",
+      "samples": [
+        [
+          364384.0,
+          0.74
+        ],
+        [
+          365165.0,
+          0.74
+        ],
+        [
+          360003.0,
+          0.75
+        ],
+        [
+          372443.0,
+          0.72
+        ],
+        [
+          368206.0,
+          0.73
+        ]
+      ],
+      "algbw": 0.74,
+      "wrong": 0,
+      "settings": [
+        "# nThread 1 nGpus 1 minBytes 268435456 maxBytes 268435456 step: 1048576(bytes) warmup iters: 3 iters: 5 agg iters: 1 validation: 1 graph: 0",
+        "NCCL version 2.12.12.MSCCL.0.7.4+cuda12.8",
+        "MSCCL,RING"
+      ]
+    }
+  }
+}
