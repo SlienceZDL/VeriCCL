@@ -72,3 +72,33 @@ def test_minimize_crossings_on_two_nvlink_cliques(reduce):
             assert parent in reached and child not in reached
             reached.add(child)
         assert len(reached) == 8
+
+
+def test_verify_with_saved_link_model_keeps_original_input_without_reprobing(tmp_path, monkeypatch):
+    from vericcl.workflow_v5 import PrimaryWorkflow
+    docs = request_documents('allgather', 2)
+    docs['topology']['local_costs'] = [dict(rank=i, copy=dict(alpha_us=1., beta_us_per_byte=.01))
+                                      for i in range(2)]
+    docs['atom']['strategies'] = dict(symmetric_sketch='rail')
+    docs['sketch']['collective']['inplace'] = True
+    docs['sketch']['calibration'].update(enabled=True, granularity='per_link',
+                                          max_relative_fit_error=.1, job_timeout_s=30)
+    docs['sketch']['budgets'].update(max_tuning_rounds=0, max_online_validation_per_round_s=120,
+                                     max_online_validation_total_s=240)
+    files = write_request(tmp_path, docs)
+    inputs = load_request(files)
+    raw = initial_cost_model(inputs)
+    model = replace(raw, metadata=dict(raw.metadata, per_link_binding=binding(inputs)))
+    model = replace(model, version=sealed_version(model))
+    calls = []
+    monkeypatch.setattr(PrimaryWorkflow, '_initial_calibration', lambda w: calls.append(w.request.purpose))
+    first = RunContext.create(tmp_path, 'test', 'create')
+    assert run_primary(PrimaryRequest(inputs, cost_model=model), first).contract_met
+    artifact = json.loads((first.root / 'best/accepted.json').read_text())['candidate']
+    request = PrimaryRequest(load_request(files, purpose='verify'), purpose='verify', cost_model=model,
+                             xml_text=(first.root / artifact['xml']).read_text(),
+                             sidecar=json.loads((first.root / artifact['sidecar']).read_text()))
+    replay = RunContext.create(tmp_path, 'test', 'check')
+    assert run_primary(request, replay).contract_met
+    assert calls == ['solve']
+    assert json.loads((replay.root / 'best/accepted.json').read_text())['model_version'] == model.version

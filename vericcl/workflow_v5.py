@@ -1009,8 +1009,14 @@ class PrimaryWorkflow:
                     self.calibrated = imported.version != self.initial_model.version
                     emit_event(self.context, 'model_loaded_after_synthesis', {'model_version': imported.version})
                 calibration = self.original.request_config['sketch']['calibration']
-                if calibration['enabled'] and (not self.calibrated or calibration.get('granularity') == 'per_link'
-                                               or self.original.request_config['sketch'].get('size_bands')):
+                # The sidecar binds the original calibration settings. A
+                # read-only verification must be able to use that exact input
+                # and its saved per-link model without launching new probes.
+                readback = (self.request.purpose == 'verify' and not self.request.tune
+                            and self.calibrated and 'per_link_binding' in self.model.metadata)
+                refresh = (not self.calibrated or calibration.get('granularity') == 'per_link'
+                           or self.original.request_config['sketch'].get('size_bands'))
+                if calibration['enabled'] and refresh and not readback:
                     self._initial_calibration()
                 qualified = self.baseline()
                 if not qualified and self.recover_capacity_baseline():
