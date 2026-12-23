@@ -219,6 +219,10 @@ def publish_model(old, updates, *, initial=None, history=None, current_signature
         metadata['resource_capacity_rule'] = 'saturated_envelope_or_lower_bound_of_qualified_profiles'
     else:
         metadata.pop('resource_capacity_rule', None)
+    # The denominator of an observed round residual belongs to the precise
+    # set of curves / shared vectors with which it was originally replayed.
+    if (services != old.services or tuple(profiles) != old.profiles or resources != old.resources):
+        metadata.pop('round_contention_v1', None)
     candidate = CostModel(old.version, services, resources, tuple(profiles), old.context, metadata)
     before, after = _cached_json(old), model_json(candidate)
     if before == after:

@@ -116,4 +116,7 @@ class CostModel:
         if profiles is not None:
             changes.append({"component": "profiles", "before": [p.as_json() for p in self.profiles],
                             "after": [p.as_json() for p in updated_profiles]})
-        return CostModel(version, updated_services, updated_resources, updated_profiles, self.context, self.metadata), tuple(changes)
+        metadata = dict(self.metadata)
+        if changes:
+            metadata.pop('round_contention_v1', None)
+        return CostModel(version, updated_services, updated_resources, updated_profiles, self.context, metadata), tuple(changes)

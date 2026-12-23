@@ -152,6 +152,10 @@ def predict(executable: Executable, model: CostModel, *, exact=False, lease=None
         physical, final = expand(executable, lease)
         result = predict(physical, model, exact=exact, lease=lease, detail=detail)
         return project(result, final)
+    if executable.round_keys and model.metadata.get('round_contention_v1'):
+        from .contention import apply_contention
+        base = predict(replace(executable, round_keys=()), model, exact=exact, lease=lease, detail=detail)
+        return apply_contention(base, executable, model)
     number = lru_cache(maxsize=None)(_exact_number) if exact else float
     as_float = _exact_float if exact else float
     if dict(executable.context) != dict(model.context):

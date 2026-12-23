@@ -8,6 +8,7 @@ A batch optimum is numerical evidence for that batch, not full-space proof.
 from fractions import Fraction
 
 from vericcl.errors import SemanticError
+from vericcl.performance.contention import slowdown
 from vericcl.performance.simulation import _components, _profile, _rates
 from vericcl.solver.scip_api import ScipAdapter
 from vericcl.solver.trees.operators import model_lease
@@ -55,6 +56,7 @@ def solve_event_columns(bundles, context):
             for index, bundle in enumerate(bundles):
                 lease.check()
                 chosen, selected = choices[index], index == selected_seed
+                dilation = slowdown(bundle.executable, model_data)
                 operations = {op.operation_id: op for op in bundle.executable.operations}
                 costs = {key: model_data.service_for(op.cost_key, op.payload_bytes) for key, op in operations.items() if op.kind != 'nop'}
                 groups = _groups(bundle.prediction)
@@ -102,8 +104,8 @@ def solve_event_columns(bundles, context):
                     if op.kind == 'nop':
                         model.addCons(active_time == start); model.addCons(finish == start)
                     else:
-                        model.addCons(active_time - start == startup.get(key, costs[key].alpha_us) * chosen)
-                        model.addCons(module.quicksum(float(rates[i].get(key, 0) / op.payload_bytes) * (times[i+1] - times[i])
+                        model.addCons(active_time - start == startup.get(key, costs[key].alpha_us) * float(dilation) * chosen)
+                        model.addCons(module.quicksum(float(rates[i].get(key, 0) / dilation / op.payload_bytes) * (times[i+1] - times[i])
                                                       for i in range(len(times)-1)) == chosen)
             model.setObjective(objective)
             if not ScipAdapter.warm_start(model, warm, complete=True):

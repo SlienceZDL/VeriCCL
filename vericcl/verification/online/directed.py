@@ -41,6 +41,15 @@ def check_binding(model, inputs):
     settings = inputs.request_config['sketch']['calibration']
     hosts = model.metadata.get('rdma_hosts', {})
     declared = {entry['host'] for entry in inputs.request_config['runtime']['rank_map']}
+    if 'round_contention_v1' in model.metadata:
+        from vericcl.input.schema import DATATYPE_BYTES
+        from vericcl.performance.contention import validate_table
+        from vericcl.xml.capacity import simple_payload_capacity
+        if signature is None:
+            raise SemanticError('unbound round calibration')
+        env = inputs.request_config['runtime']['environment']
+        step = simple_payload_capacity(int(env['NCCL_BUFFSIZE']), DATATYPE_BYTES[inputs.collective.datatype])
+        validate_table(model.metadata['round_contention_v1'], settings, step)
     if not isinstance(hosts, dict) or not set(hosts) <= declared or (hosts and signature is None):
         raise SemanticError('RDMA evidence must belong to the bound rank map')
     if signature is not None:
@@ -89,6 +98,8 @@ def measured_envelopes(model, hosts):
                     resource_max_measured_flows=dict(concurrency),
                     resource_capacity_rule='peak_over_qualified_flow_vectors',
                     nominal_only_resources=sorted(set(resources) - peaks.keys()))
+    if resources != model.resources or hosts != model.metadata.get('rdma_hosts', {}):
+        metadata.pop('round_contention_v1', None)
     return replace(model, resources=resources, metadata=metadata)
 
 

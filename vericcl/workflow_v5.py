@@ -25,6 +25,7 @@ from vericcl.topology import load_topology
 from vericcl.tuning.resynthesis import ResynthesisRequest, resynthesize_branch
 from vericcl.tuning.strategies import RepairContext, build_domain, solve_repair
 from vericcl.verification.bottlenecks import AnalysisContext, SearchScope, analyze
+from vericcl.performance.contention import link_only_time, lookup
 from vericcl.verification.global_bound import certify_global_cut, check_global_cut
 from vericcl.verification.online.campaign import run_calibration
 from vericcl.verification.online.probe_jobs import ProbeContext, ProbeFlow, mode_jobs
@@ -417,6 +418,13 @@ class PrimaryWorkflow:
 
     def adopt(self, bundle, inputs, record, *, evidence=None, shortlist=False):
         decision = accept_candidate(self.best, bundle, evidence or {'measured_required': False}, shortlist=shortlist)
+        if (decision.accepted and self.best is not None and self.model.metadata.get('round_contention_v1')
+                and not (evidence or {}).get('measured_accepted')
+                and (lookup(self.best.executable, self.model)[0] is not None
+                     or lookup(bundle.executable, self.model)[0] is not None)
+                and (lookup(bundle.executable, self.model)[0] is None
+                     or link_only_time(bundle, self.model) >= link_only_time(self.best, self.model))):
+            decision = CandidateDecision(False, 'round_gain_needs_paired_evidence', evidence or {})
         if decision.accepted:
             reference = (evidence or {}).get('trace_causality')
             if reference is not None:
@@ -462,6 +470,11 @@ class PrimaryWorkflow:
                     record = self.store(bundle, inputs, 'model_reassessment')
                 if bundle.can_execute and self._eligible_channels(bundle):
                     viable.append((bundle, inputs, record))
+            # Keep the unmodified link-model winner as a safety baseline.
+            # A smaller-message probe cannot authorize replacing it.
+            anchor = None
+            if viable and self.model.metadata.get('round_contention_v1'):
+                anchor = min(viable, key=lambda item: link_only_time(item[0], self.model))
             viable.sort(key=lambda item: Fraction(*item[0].prediction.exact_completion_ratio))
         settings = self.original.request_config['sketch']['trace_and_measure']
         limit = settings.get('initial_shortlist', 1) if settings['enabled'] else 1
@@ -481,8 +494,19 @@ class PrimaryWorkflow:
                 physical_replay=(size <= capacity or bundle.executable.round_bytes == capacity),
                 step_bytes=step, rounds=(size + step - 1) // step, last_bytes=size % step or step,
                 coverage=bundle.prediction.model_coverage, unmeasured_modes=len(bundle.prediction.unmeasured_modes)))
+            if anchor is not None:
+                key, profile = lookup(bundle.executable, self.model)
+                entries[bundle.xml_sha256].update(link_replay_us=float(link_only_time(bundle, self.model)),
+                    round_key=key, round_representative=profile and profile['representative'])
         emit_event(self.context, 'initial_ranking', {'model_version': self.model.version,
                                                      'entries': list(entries.values())})
+        if anchor is not None and anchor[0].xml_sha256 != viable[0][0].xml_sha256:
+            emit_event(self.context, 'round_performance_guard', dict(
+                incumbent=anchor[0].xml_sha256, challenger=viable[0][0].xml_sha256,
+                paired=settings['enabled']))
+            viable.insert(0, anchor)
+            if settings['enabled']:
+                limit = max(2, limit)
         for bundle, inputs, record in viable:
             if bundle.xml_sha256 in seen:
                 continue
@@ -643,6 +667,19 @@ class PrimaryWorkflow:
                     break
                 modes.update(additional)
                 self.calibration(inputs, only_modes=additional, slice_sizes=sizes)
+            if (settings.get('round_calibration', 'off') != 'off'
+                    and self.calibration_status == 'completed'):
+                from vericcl.verification.online.round_calibration import calibrate_rounds
+                try:
+                    with self.stage('online') as lease:
+                        self._check_deployment(inputs, lease)
+                        self.model = calibrate_rounds(usable, self.model, self._native(),
+                                                      self.context, lease, settings)
+                except (SemanticError, BudgetExhausted) as exc:
+                    if self.context.active_jobs:
+                        raise ResourceCleanupError('round calibration cleanup incomplete') from exc
+                    self.failures.append('round calibration: ' + str(exc))
+                    emit_event(self.context, 'round_calibration_skipped', {'reason': str(exc)})
             return
         if not settings['equivalence_classes']:
             self.calibration(usable[0][1])

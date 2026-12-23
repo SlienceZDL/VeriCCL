@@ -52,6 +52,8 @@ class Executable:
     context: Mapping[str, object] = field(default_factory=dict)
     round_bytes: int | None = None
     round_edges: tuple[tuple[str, str], ...] = ()
+    round_keys: tuple[str, ...] = ()
+    round_count: int = 1
 
     def __post_init__(self):
         operations = tuple(self.operations)

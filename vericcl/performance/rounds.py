@@ -23,7 +23,10 @@ def attach_rounds(executable, program, inputs, model):
         if keys:
             # Each TB wraps independently. Both endpoints constrain a send.
             edges.add((keys[-1], keys[0]))
-    return replace(executable, round_bytes=cap, round_edges=tuple(sorted(edges)))
+    from .contention import round_keys
+    return replace(executable, round_bytes=cap, round_edges=tuple(sorted(edges)),
+                   round_count=(inputs.hyperparameters.slice_size_bytes + cap - 1) // cap,
+                   round_keys=round_keys(program, inputs, cap))
 
 
 def expand(executable, lease=None):
@@ -66,7 +69,8 @@ def expand(executable, lease=None):
             physical.append(replace(op, dependencies=tuple(final[p] for p in op.dependencies)))
             final[op.operation_id] = op.operation_id
     return (Executable(tuple(physical), tuple(final[p] for p in executable.output_operations),
-                       executable.context), {p: name for name, p in final.items()})
+                       executable.context, round_keys=executable.round_keys, round_count=count),
+            {p: name for name, p in final.items()})
 
 
 def project(prediction, final):

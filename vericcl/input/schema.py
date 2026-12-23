@@ -127,6 +127,8 @@ SKETCH = obj({
         "granularity": scalar("string", enum=("legacy", "per_link")),
         "mode_policy": scalar("string", enum=("observed", "full")),
         "mode_limit": integer(),
+        "round_calibration": scalar("string", enum=("off", "grouped", "individual")),
+        "round_reference": scalar("string", enum=("single", "repeated", "bracketed")),
         "mode_passes": scalar("integer", minimum=1),
         "candidate_limit": scalar("integer", minimum=1, default=2)}),
     "trace_and_measure": section({"enabled": flag(),
@@ -386,6 +388,10 @@ def _validate_enabled(config, purpose):
             for key in ("max_repair_per_round_s", "max_repair_total_s"):
                 _required(budgets, key, "sketch.budgets")
     calibration, measured = sketch["calibration"], sketch["trace_and_measure"]
+    if calibration.get("round_calibration", "off") != "off" and calibration.get("granularity") != "per_link":
+        raise InputValidationError("round_calibration requires per_link")
+    if "round_reference" in calibration and calibration.get("round_calibration", "off") == "off":
+        raise InputValidationError("round_reference requires round_calibration")
     if calibration.get("mode_policy") == "full" and "mode_limit" in calibration:
         raise InputValidationError("sketch.calibration.mode_policy=full requires an uncapped mode domain")
     if calibration["enabled"] or measured["enabled"] or purpose == "calibrate":

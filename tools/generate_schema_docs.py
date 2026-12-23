@@ -9,6 +9,8 @@ HELP = {
     'granularity': 'Use per_link for independent directed curves, actual Simple pieces and per-TB loop replay. Omit for legacy calibration.',
     'mode_policy': 'Full retains the complete channel and shared-pair sweep. Solve normally follows observed launch and transfer groups. Standalone calibration has no XML and uses the full domain.',
     'mode_limit': 'Optional experimental limit on extra concurrent groups per pass. Omit for uncapped coverage. Never limits independent links or size points.',
+    'round_calibration': 'Opt-in different-size probe after per_link solve calibration for repeated whole in-place Simple AG/AR rounds. Grouped shares a residual across peer-local lane renamings. Individual keeps channel IDs. Omit to skip acquisition.',
+    'round_reference': 'Single (default) probes one round. Repeated probes three rounds for two-round targets, two otherwise. Bracketed probes both one and three rounds for two-round targets only. Every reference must satisfy the runtime limits.',
     'mode_passes': 'Maximum calibration passes for a per-link solve. Default 2 includes one replay to identify newly exposed modes.',
     'initial_shortlist': 'When trace and measurement are enabled, challenge the initial prediction with this many distinct XMLs, including the incumbent. Default 1.',
     'replay_selection': 'Skip fully replayed non-improving repair columns before SCIP selection.',

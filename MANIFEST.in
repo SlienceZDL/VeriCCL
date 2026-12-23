@@ -34,6 +34,15 @@ include docs/v100-per-link/loop-counts.json
 include docs/v100-per-link/node131.json
 include docs/v100-per-link/readback.json
 include docs/v100-per-link/retest.json
+include docs/v100-rounds/README.md
+include docs/v100-rounds/ablate.py
+include docs/v100-rounds/ag.json
+include docs/v100-rounds/ar.json
+include docs/v100-rounds/candidates.md
+include docs/v100-rounds/combine.py
+include docs/v100-rounds/score.py
+include docs/v100-rounds/trace_summary.py
+include docs/v100-rounds/traces.json
 include examples/nccl-tests-build/input/build.py
 include examples/quickstart/input/allgather-constructive_trees-outofplace/atom.json
 include examples/quickstart/input/allgather-constructive_trees-outofplace/runtime.json
@@ -399,6 +408,7 @@ include tests/unit/online/test_probe_launch_budget.py
 include tests/unit/online/test_probe_nonreducing_identity.py
 include tests/unit/online/test_remote_probe_ownership.py
 include tests/unit/online/test_resource_envelopes.py
+include tests/unit/online/test_round_calibration.py
 include tests/unit/online/test_runner.py
 include tests/unit/online/test_runtime_patch.py
 include tests/unit/online/test_statistics.py
@@ -739,6 +749,7 @@ include vericcl/live/validation.py
 include vericcl/native/__init__.py
 include vericcl/native/simulate.py
 include vericcl/performance/__init__.py
+include vericcl/performance/contention.py
 include vericcl/performance/events.py
 include vericcl/performance/initial.py
 include vericcl/performance/model.py
@@ -864,6 +875,7 @@ include vericcl/verification/online/pipeline.py
 include vericcl/verification/online/probe_jobs.py
 include vericcl/verification/online/probe_xml.py
 include vericcl/verification/online/remote.py
+include vericcl/verification/online/round_calibration.py
 include vericcl/verification/online/runner.py
 include vericcl/verification/online/statistical_ledger.py
 include vericcl/verification/online/statistics.py
