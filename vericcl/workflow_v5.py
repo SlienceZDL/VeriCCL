@@ -58,7 +58,7 @@ class CandidateDecision:
     evidence: dict
 
 
-def accept_candidate(old, new, evidence):
+def accept_candidate(old, new, evidence, *, shortlist=False):
     if not new.can_execute or new.prediction is None or new.prediction.exact_completion_ratio is None:
         return CandidateDecision(False, 'required_checks_failed', evidence)
     if old is not None:
@@ -67,7 +67,8 @@ def accept_candidate(old, new, evidence):
         old_contract, new_contract = old.sidecar['request_contract'], new.sidecar['request_contract']
         if any(old_contract[key] != new_contract[key] for key in old_contract if key != 'slice_bytes'):
             return CandidateDecision(False, 'external_contract_changed', evidence)
-        if Fraction(*new.prediction.exact_completion_ratio) >= Fraction(*old.prediction.exact_completion_ratio):
+        if (not (shortlist and evidence.get('measured_required'))
+                and Fraction(*new.prediction.exact_completion_ratio) >= Fraction(*old.prediction.exact_completion_ratio)):
             return CandidateDecision(False, 'no_model_gain', evidence)
     if evidence.get('measured_required'):
         if not evidence.get('trace_complete') or evidence.get('trace_evidence_kind') != 'native_msccl':
@@ -91,7 +92,13 @@ class PrimaryWorkflow:
         self.context = context
         self.services = services or WorkflowServices()
         self.budgets = budgets or build_budgets(self.original, purpose=self.request.purpose)
-        self.initial_model = self.request.cost_model or initial_cost_model(self.original)
+        supplied = self.request.cost_model
+        self.pending_model = supplied if self.request.purpose == 'solve' else None
+        self.initial_model = initial_cost_model(self.original) if self.pending_model else (
+            supplied or initial_cost_model(self.original))
+        if supplied is not None:
+            from vericcl.verification.online.directed import check_binding
+            check_binding(supplied, self.original)
         self.model = self.initial_model
         self.best = self.best_inputs = self.best_record = None
         self.best_trace = None
@@ -103,11 +110,15 @@ class PrimaryWorkflow:
         self.proof = None
         self.phase = 'start'
         self.restored = restored
-        self.calibrated = False
+        self.calibrated = bool(supplied and self.request.purpose == 'verify')
         self.calibration_status = 'not_run'
         self.probe_classes = None
+        self.deployment_checked = False
         if restored:
             self.model = load_model(context.artifact(restored['model']))
+            if 'per_link_binding' in self.model.metadata:
+                from vericcl.verification.online.directed import check_binding
+                check_binding(self.model, self.original)
             self.best_inputs = checkpoint_inputs(context, restored)
             self.best_record = restored['bundle']
             self.best_trace = restored.get('extra', {}).get('best_trace')
@@ -123,6 +134,7 @@ class PrimaryWorkflow:
             self.best, phase=self.phase, search={'processed': sorted(self.processed), 'expanded': sorted(self.expanded)},
             bundle_record=self.best_record, original_inputs=self.original, extra={'purpose': self.request.purpose, 'tune': self.request.tune, 'calibrated': self.calibrated,
                 'candidates': [record['record'] for _, _, record in self.candidates],
+                'pending_model': 'models/pending.json' if self.pending_model else None,
                 'initial_model_version': self.initial_model.version, 'best_trace': self.best_trace})
 
     @contextmanager
@@ -201,6 +213,12 @@ class PrimaryWorkflow:
         def binding(item):
             bound = getattr(item, 'inputs', None)
             return bindings[bound.solver.max_channels] if bound is not None else (inputs, lowering)
+        from vericcl.planner.symmetric import sketch_setting, symmetric_candidates
+        if sketch_setting(inputs):
+            for candidate in symmetric_candidates(inputs, lease):
+                lease.check()
+                yield (*self._admit_initial(lower_and_check(candidate, lowering), lowering), inputs)
+            return
         if inputs.selected_synthesis_method == 'hierarchy':
             # Plans are ranked by the same lowering + cost model that scores
             # the final candidate, not by the composer's coarse makespan.
@@ -223,10 +241,15 @@ class PrimaryWorkflow:
     def initial_candidates(self):
         with self.stage('initial') as lease:
             domain = initial_parameter_domain(self.original, lease=lease)
+            from vericcl.planner.symmetric import portfolio_domain, sketch_setting
+            if sketch_setting(self.original):
+                domain = portfolio_domain(self.original, domain, lease)
             self.context.write_json('reports/initial-parameter-domain.json', plain(domain))
             pending, active = deque(), {}
             bindings = [(choice, ()) for choice in domain.candidates]
-            if self.original.selected_synthesis_method == 'hierarchy' and len(domain.candidates) > 1:
+            if sketch_setting(self.original):
+                bindings.reverse()
+            elif self.original.selected_synthesis_method == 'hierarchy' and len(domain.candidates) > 1:
                 # One synthesis at the largest channel count (its slice
                 # partition gives every channel a chunk per rank); the other
                 # counts are bindings of the same partition, evaluated for the
@@ -271,18 +294,39 @@ class PrimaryWorkflow:
                 for stream, _ in active.values():
                     stream.close()
 
-    def calibration(self, inputs, *, only_modes=None):
+    def _check_deployment(self, inputs, lease):
+        if self.deployment_checked:
+            return
+        hosts = self.model.metadata.get('rdma_hosts')
+        if hosts:
+            from vericcl.verification.online.probe_jobs import _driver
+            probes = ProbeContext(inputs, load_topology(inputs), lease, run_context=self.context)
+            driver = _driver(probes, self.services.probe_driver)
+            if not hasattr(driver, 'check_rdma'):
+                raise SemanticError('online reuse requires negotiated-link inspection')
+            driver.check_rdma(probes, hosts)
+            emit_event(self.context, 'deployment_rechecked', {'hosts': len(hosts), 'model': self.model.version})
+            self.deployment_checked = True
+
+    def calibration(self, inputs, *, only_modes=None, slice_sizes=(), ensure_base=False):
         with self.stage('online') as lease:
+            self._check_deployment(inputs, lease)
             probe_inputs = _channel_cap(inputs, self.original.solver.max_channels)
             topology = load_topology(probe_inputs)
-            if self.original.request_config['sketch']['calibration']['equivalence_classes']:
+            settings = self.original.request_config['sketch']['calibration']
+            directed = settings.get('granularity') == 'per_link'
+            if not directed and settings['equivalence_classes']:
                 if self.probe_classes is None:
                     from vericcl.verification.online.equivalence import ProbeClasses
                     self.probe_classes = ProbeClasses(probe_inputs, topology)
             probes = ProbeContext(probe_inputs, topology, lease, run_context=self.context,
-                                  native_driver=self.services.probe_driver, classes=self.probe_classes)
+                                  native_driver=self.services.probe_driver, classes=self.probe_classes, slice_sizes=slice_sizes)
             jobs = None
-            if only_modes is not None:
+            if directed:
+                from vericcl.verification.online.directed import directed_jobs
+                jobs = directed_jobs(probes, only_modes, existing=self.model if self.calibrated else None,
+                                     ensure_base=ensure_base)
+            elif only_modes is not None:
                 jobs = mode_jobs(probes, only_modes)
             result = run_calibration(probes, self.model, initial=self.initial_model, driver=self.services.probe_driver, jobs=jobs)
             self.model = result.model
@@ -316,6 +360,7 @@ class PrimaryWorkflow:
         from vericcl.verification.online.statistical_ledger import StatisticalLedger
         try:
             with self.stage('online') as lease:
+                self._check_deployment(inputs, lease)
                 driver = self._native()
                 trace_context = TraceContext(True, tuple(range(inputs.rank_count)),
                     driver.trace_driver(new, inputs, lease),
@@ -370,8 +415,8 @@ class PrimaryWorkflow:
         except (OSError, ValueError, KeyError, TypeError) as error:
             raise SemanticError('trace causal report cannot be restored: ' + str(error)) from error
 
-    def adopt(self, bundle, inputs, record, *, evidence=None):
-        decision = accept_candidate(self.best, bundle, evidence or {'measured_required': False})
+    def adopt(self, bundle, inputs, record, *, evidence=None, shortlist=False):
+        decision = accept_candidate(self.best, bundle, evidence or {'measured_required': False}, shortlist=shortlist)
         if decision.accepted:
             reference = (evidence or {}).get('trace_causality')
             if reference is not None:
@@ -393,6 +438,18 @@ class PrimaryWorkflow:
             't_pred_us': self.best.prediction.t_pred_us, 'reason': reason, 'candidate': self.best_record,
             'trace_causality': self.best_trace}, replace=True)
 
+    def _eligible_channels(self, bundle):
+        # Channel limits and nchannels can differ after lowering. This also
+        # covers history hits, correctness repairs and refinement proposals.
+        from vericcl.planner.symmetric import sketch_setting
+        if not sketch_setting(self.original) or bundle.program is None:
+            return True
+        if bundle.program.channels in {1, 2, 4, 8}:
+            return True
+        emit_event(self.context, 'channel_excluded', {'xml': bundle.xml_sha256,
+                                                     'channels': bundle.program.channels})
+        return False
+
     def baseline(self):
         with self.stage('offline') as lease:
             viable = []
@@ -403,14 +460,40 @@ class PrimaryWorkflow:
                 if bundle.prediction is None or bundle.prediction.model_version != self.model.version:
                     bundle = self.reassess(bundle, inputs, lease)
                     record = self.store(bundle, inputs, 'model_reassessment')
-                if bundle.can_execute:
+                if bundle.can_execute and self._eligible_channels(bundle):
                     viable.append((bundle, inputs, record))
             viable.sort(key=lambda item: Fraction(*item[0].prediction.exact_completion_ratio))
+        settings = self.original.request_config['sketch']['trace_and_measure']
+        limit = settings.get('initial_shortlist', 1) if settings['enabled'] else 1
+        seen = set()
+        entries = {}
+        for bundle, inputs, _ in viable:
+            size = inputs.hyperparameters.slice_size_bytes
+            from vericcl.input.schema import DATATYPE_BYTES
+            from vericcl.xml.capacity import simple_payload_capacity
+            capacity = simple_payload_capacity(int(inputs.request_config['runtime']['environment']['NCCL_BUFFSIZE']),
+                                               DATATYPE_BYTES[inputs.collective.datatype])
+            step = min(size, capacity)
+            entries.setdefault(bundle.xml_sha256, dict(
+                xml=bundle.xml_sha256, time_us=bundle.prediction.t_pred_us,
+                channels=bundle.program.channels, channel_limit=inputs.solver.max_channels,
+                chunks_per_loop=bundle.program.chunks_per_loop, slice_bytes=size,
+                physical_replay=(size <= capacity or bundle.executable.round_bytes == capacity),
+                step_bytes=step, rounds=(size + step - 1) // step, last_bytes=size % step or step,
+                coverage=bundle.prediction.model_coverage, unmeasured_modes=len(bundle.prediction.unmeasured_modes)))
+        emit_event(self.context, 'initial_ranking', {'model_version': self.model.version,
+                                                     'entries': list(entries.values())})
         for bundle, inputs, record in viable:
-            evidence = self.measured_evidence(None, bundle, inputs)
-            if self.adopt(bundle, inputs, record, evidence=evidence):
-                return True
-        return False
+            if bundle.xml_sha256 in seen:
+                continue
+            seen.add(bundle.xml_sha256)
+            # Only the initial tournament may overturn the prior. All
+            # eligibility, causal trace and paired statistical gates remain.
+            evidence = self.measured_evidence(self.best, bundle, inputs)
+            self.adopt(bundle, inputs, record, evidence=evidence, shortlist=self.best is not None)
+            if self.best is not None and len(seen) >= limit:
+                break
+        return self.best is not None
 
     def _capacity_recovery_requests(self, inputs, lease):
         size = inputs.hyperparameters.slice_size_bytes
@@ -510,7 +593,8 @@ class PrimaryWorkflow:
     def _refine_candidate_model(self, bundle, inputs):
         if not self.original.request_config['sketch']['calibration']['enabled'] or bundle.executable is None:
             return
-        if (inputs.hyperparameters.slice_size_bytes != self.best_inputs.hyperparameters.slice_size_bytes
+        if (self.original.request_config['sketch']['calibration'].get('granularity') != 'per_link'
+                and inputs.hyperparameters.slice_size_bytes != self.best_inputs.hyperparameters.slice_size_bytes
                 and not self.original.request_config['sketch']['calibration']['equivalence_classes']):
             self.calibration(inputs)
             return
@@ -527,8 +611,38 @@ class PrimaryWorkflow:
         campaign of the first usable candidate's parameters is run.
         """
         settings = self.original.request_config['sketch']['calibration']
-        usable = [item for item in self.candidates if item[0].xml_text is not None]
+        usable = [item for item in self.candidates
+                  if item[0].xml_text is not None and self._eligible_channels(item[0])]
         if not usable:
+            return
+        if settings.get('granularity') == 'per_link':
+            # Every declared direction is covered once, even those absent from
+            # the nominal winner. Add modes of the actual candidate set.
+            modes = set()
+            for bundle, _, _ in usable:
+                if bundle.executable is not None:
+                    modes.update(self._candidate_modes(bundle))
+            inputs = max((i for _, i, _ in usable), key=lambda i: i.hyperparameters.slice_size_bytes)
+            sizes = tuple(sorted({i.hyperparameters.slice_size_bytes for _, i, _ in usable}))
+            self.calibration(inputs, only_modes=modes, slice_sizes=sizes, ensure_base=True)
+            # Measured asymmetry can expose concurrency that was hidden
+            # behind equal nominal finish times. Replay before spending more.
+            for _ in range(1, settings.get('mode_passes', 2)):
+                if self.calibration_status != 'completed':
+                    break
+                uncovered = set()
+                with self.stage('offline') as lease:
+                    for bundle, bound, _ in usable:
+                        if bundle.executable is None:
+                            continue
+                        from vericcl.performance.simulation import predict
+                        replay = predict(bundle.executable, self.model, exact=True, lease=lease, detail=False)
+                        uncovered.update(self._candidate_modes(replace(bundle, prediction=replay)))
+                additional = {m for m in uncovered - modes if len(m) > 1}
+                if not additional:
+                    break
+                modes.update(additional)
+                self.calibration(inputs, only_modes=additional, slice_sizes=sizes)
             return
         if not settings['equivalence_classes']:
             self.calibration(usable[0][1])
@@ -563,8 +677,12 @@ class PrimaryWorkflow:
         for operation in bundle.executable.operations:
             if operation.kind == 'nop':
                 continue
-            cost = self.model.service_for(operation.cost_key, operation.payload_bytes)
-            if cost is not None and cost.source in {'measured', 'history'}:
+            sizes = {operation.payload_bytes}
+            cap = getattr(bundle.executable, 'round_bytes', None)
+            if cap and not operation.operation_id.startswith('native-postscale:'):
+                sizes = {cap, operation.payload_bytes % cap or cap}
+            if all((cost := self.model.service_for(operation.cost_key, s))
+                   and cost.source in {'measured', 'history'} for s in sizes):
                 continue
             parts = operation.cost_key.split(':')
             kind = 'send' if parts[0] == 'link' else parts[0]
@@ -581,6 +699,8 @@ class PrimaryWorkflow:
         concurrency combinations, and measuring all of them would cost far
         more than the paired measurement that decides acceptance anyway.
         """
+        if not self._eligible_channels(bundle):
+            return False
         preliminary = accept_candidate(self.best, bundle, {})
         can_calibrate_missing = (self.original.request_config['sketch']['calibration']['enabled'] and
             all(bundle.checks[key].status.value == 'valid' for key in ('semantic', 'storage', 'endpoint', 'deadlock', 'xml', 'launch')) and
@@ -590,7 +710,8 @@ class PrimaryWorkflow:
             return False
         if calibrate:
             self._refine_candidate_model(bundle, inputs)
-        if self.best.prediction.model_version != self.model.version or bundle.prediction.model_version != self.model.version:
+        if (self.best.prediction.model_version != self.model.version or bundle.prediction is None
+                or bundle.prediction.model_version != self.model.version):
             with self.stage('offline') as lease:
                 self.best = self.reassess(self.best, self.best_inputs, lease)
                 self.best_record = self.store(self.best, self.best_inputs, 'incumbent_model_reassessment')
@@ -664,7 +785,8 @@ class PrimaryWorkflow:
             # A small proof attempt is prioritization, not an incomplete proof.
             proof_lease = StandaloneLease.after(min(1., max(.001, lease.remaining_seconds() / 10)))
             try:
-                certificate = certify_global_cut(self.best, replace(lowering, lease=proof_lease))
+                certificate = (None if getattr(self.best.executable, 'round_bytes', None) else
+                               certify_global_cut(self.best, replace(lowering, lease=proof_lease)))
             except BudgetExhausted:
                 certificate = None
             if certificate and check_global_cut(certificate, self.best, lowering):
@@ -807,6 +929,8 @@ class PrimaryWorkflow:
 
     def _run(self):
         if not self.restored:
+            if self.pending_model:
+                self.context.write_json('models/pending.json', model_json(self.pending_model))
             self.context.write_json('effective-request.json', plain(self.original.request_config))
             self.context.write_json('value-sources.json', plain(self.original.value_sources))
             self.context.write_json('size-accounting.json', plain(self.original.size_accounting))
@@ -859,7 +983,11 @@ class PrimaryWorkflow:
                 choices = initial_parameter_domain(self.original).candidates
                 if not choices:
                     raise SemanticError('calibration has no feasible integer partition')
-                self.calibration(resolve_parameters(self.original, choices[0]))
+                if self.original.request_config['sketch']['calibration'].get('granularity') == 'per_link':
+                    self.calibration(resolve_parameters(self.original, max(choices, key=lambda c: c.slice_bytes)),
+                                     slice_sizes=tuple(sorted({c.slice_bytes for c in choices})))
+                else:
+                    self.calibration(resolve_parameters(self.original, choices[0]))
                 self.phase = 'finished'; self.checkpoint()
                 qualified = any(piece.source in {'measured', 'history'} for pieces in self.model.services.values() for piece in pieces)
                 complete = qualified and self.calibration_status == 'completed' and not self.failures
@@ -871,7 +999,18 @@ class PrimaryWorkflow:
                 if not self.candidates:
                     return RunResult(False, 'incomplete', stop_reason='no_initial_candidate',
                         failure_category='offline', optional_failures=tuple(self.failures))
-                if self.original.request_config['sketch']['calibration']['enabled'] and not self.calibrated:
+                if self.pending_model is not None:
+                    imported, self.pending_model = self.pending_model, None
+                    if imported.version == self.initial_model.version and imported != self.initial_model:
+                        raise SemanticError('a different model has the nominal version')
+                    self.model = imported
+                    if imported.version != self.initial_model.version:
+                        self.context.write_json('models/' + imported.version + '.json', model_json(imported))
+                    self.calibrated = imported.version != self.initial_model.version
+                    emit_event(self.context, 'model_loaded_after_synthesis', {'model_version': imported.version})
+                calibration = self.original.request_config['sketch']['calibration']
+                if calibration['enabled'] and (not self.calibrated or calibration.get('granularity') == 'per_link'
+                                               or self.original.request_config['sketch'].get('size_bands')):
                     self._initial_calibration()
                 qualified = self.baseline()
                 if not qualified and self.recover_capacity_baseline():

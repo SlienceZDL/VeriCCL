@@ -121,11 +121,16 @@ def build_storage_plan(candidate, context):
     expected = required_outputs(inputs.collective, ranks, n)
     source_ranks = (inputs.collective.root,) if inputs.collective.kind is CollectiveKind.BROADCAST else range(ranks)
     states, by_position, initial, addresses, instructions = {}, defaultdict(list), [], {}, []
+    # Latest value per (rank, exact contributor set): the same value as the
+    # last equal-contributor entry of by_position, found without scanning
+    # every value a rank holds at that position (AllGather keeps all of a
+    # rank's slices at one position).
+    latest = {}
     for rank in source_ranks:
         for logical in range(n):
             identifier = 'input-r%d-s%d' % (rank, logical)
             value = Value(identifier, rank, logical, frozenset({rank * n + logical}), None)
-            states[identifier] = value; by_position[rank, logical].append(value)
+            states[identifier] = value; by_position[rank, logical].append(value); latest[rank, value.contributors] = value
             initial.append(identifier); addresses[identifier] = Address(rank, 'i', logical)
     constraints = bind_constraints(inputs)
     operation_by_id = {op.operation_id: op for op in operations}
@@ -143,10 +148,9 @@ def build_storage_plan(candidate, context):
         ranges = tuple(DataRange(s // n, logical * size, (logical + 1) * size) for s in op.contributors)
         if not constraints.allows(ranges, op.src_rank, op.dst_rank, op.stage_id):
             raise SemanticError('candidate violates a source-byte directed-edge constraint')
-        matches = [value for value in by_position[op.src_rank, logical] if value.contributors == op.contributors]
-        if not matches:
+        source = latest.get((op.src_rank, op.contributors))
+        if source is None:
             raise SemanticError('network source state is unavailable: ' + op.operation_id)
-        source = matches[-1]
         read_ids = [source.state_id]
         combined = op.contributors
         if op.kind == 'rrc':
@@ -171,7 +175,7 @@ def build_storage_plan(candidate, context):
                 omitted.append((predecessor, op.operation_id))
         identifier = 'state-' + op.operation_id
         value = Value(identifier, op.dst_rank, logical, combined, op.operation_id)
-        states[identifier] = value; by_position[op.dst_rank, logical].append(value)
+        states[identifier] = value; by_position[op.dst_rank, logical].append(value); latest[op.dst_rank, combined] = value
         instructions.append(Instruction(op.operation_id, op.kind, tuple(read_ids), identifier, op.dst_rank,
             op.src_rank, op.channel, op.stage_id, op.participants, frozenset(dependencies), op.priority_time))
     final_stage = max((op.stage_id for op in operations), default=0)
@@ -190,10 +194,9 @@ def build_storage_plan(candidate, context):
             position_slot[slot.rank, min(contributors) % n] = (slot, contributors)
     outputs, pending_outputs = {}, {}
     for slot, contributors in sorted(expected.items()):
-        matches = [value for value in by_position[slot.rank, min(contributors) % n] if value.contributors == contributors]
-        if not matches:
+        value = latest.get((slot.rank, contributors))
+        if value is None:
             raise SemanticError('candidate leaves a required collective output unavailable')
-        value = matches[-1]
         target = Address(slot.rank, 'o', slot.offset)
         initial_address = addresses.get(value.state_id)
         outputs[slot] = value.state_id
@@ -252,6 +255,34 @@ def build_storage_plan(candidate, context):
         region = canonical_region(addresses[state_id], inputs)
         occupants[region.rank, region.buffer_id, region.offset].append(state_id)
 
+    # runtime.output_homes = "causal": a value is written to its output home
+    # only when every earlier reader of that region already precedes the
+    # writer causally; otherwise it goes to a free scratch slot. The default
+    # ("eager") orders the writer after those readers, which can serialize
+    # independent transfers: when two gateways exchange partial sums, the
+    # receiver that writes over its own outgoing partial waits for its send.
+    causal_homes = inputs.request_config['runtime'].get('output_homes') == 'causal'
+
+    def ordered_before(targets, dependencies):
+        """Whether every target transitively precedes ``dependencies`` under
+        the final dependencies chosen so far. No operation placed before a
+        target in the topological order can depend on it, which bounds the
+        backward search."""
+        missing = set(targets) - set(dependencies)
+        if not missing:
+            return True
+        floor = min(position[key] for key in missing)
+        seen, stack = set(), [key for key in dependencies if position.get(key, -1) >= floor]
+        while stack and missing:
+            key = stack.pop()
+            if key in seen:
+                continue
+            seen.add(key)
+            missing.discard(key)
+            stack.extend(dep for dep in final_dependencies.get(key, ())
+                         if dep not in seen and position.get(dep, -1) >= floor)
+        return not missing
+
     def place_home(op, dependencies):
         home = homes.get(op.output)
         if home is None:
@@ -268,20 +299,47 @@ def build_storage_plan(candidate, context):
         earlier.discard(op.operation_id)
         if any(position[key] > position[op.operation_id] for key in earlier):
             return False
+        if causal_homes and len(slots[op.rank]) < scratch_capacity and not ordered_before(earlier, dependencies):
+            return False
         dependencies.update(earlier)  # all earlier in a topological order: no cycle
         addresses[op.output] = home
         history.append(op.output)
         return True
 
+    final_dependencies = {}
+
+    def ancestors_of(key):
+        # Transitive predecessors under the final dependencies, computed (and
+        # memoized) only when a scratch slot choice needs them: keeping every
+        # ancestor set is quadratic in memory on large schedules.
+        if key in ancestors:
+            return ancestors[key]
+        pending = [key]
+        while pending:
+            top = pending[-1]
+            missing = [dep for dep in final_dependencies[top] if dep not in ancestors]
+            if missing:
+                pending.extend(missing)
+                continue
+            pending.pop()
+            if top in ancestors:
+                continue
+            result = set(final_dependencies[top])
+            for dep in final_dependencies[top]:
+                result.update(ancestors[dep])
+            ancestors[top] = result
+        return ancestors[key]
+
     for op in ordered:
         lease.check()
         dependencies = set(op.dependencies)
-        upstream = set(dependencies)
-        for dep in dependencies:
-            upstream.update(ancestors[dep])
+        initial_dependencies = frozenset(dependencies)
         if op.output not in addresses and place_home(op, dependencies):
             pass
         elif op.output not in addresses:
+            upstream = set(initial_dependencies)
+            for dep in initial_dependencies:
+                upstream.update(ancestors_of(dep))
             pool = slots[op.rank]
             available = []
             for index, prior in pool.items():
@@ -302,11 +360,8 @@ def build_storage_plan(candidate, context):
                 raise SemanticError('scratch storage budget cannot fit this execution order')
             addresses[op.output] = Address(op.rank, 's', index)
             pool[index] = op.output
-        all_ancestors = set(dependencies)
-        for dep in dependencies:
-            all_ancestors.update(ancestors[dep])
-        ancestors[op.operation_id] = all_ancestors
-        final_instructions.append(replace(op, dependencies=frozenset(dependencies)))
+        final_dependencies[op.operation_id] = frozenset(dependencies)
+        final_instructions.append(replace(op, dependencies=final_dependencies[op.operation_id]))
     # Fallback: a final value that could not be written to its output slot
     # (or an initial value in a different region) is copied there last.
     for slot, (value, target) in sorted(pending_outputs.items()):

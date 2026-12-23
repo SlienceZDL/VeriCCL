@@ -6,6 +6,16 @@ from pathlib import Path
 from vericcl.input.schema import SCHEMAS, public_schemas
 
 HELP = {
+    'granularity': 'Use per_link for independent directed curves, actual Simple pieces and per-TB loop replay. Omit for legacy calibration.',
+    'mode_policy': 'Full retains the complete channel and shared-pair sweep. Solve normally follows observed launch and transfer groups. Standalone calibration has no XML and uses the full domain.',
+    'mode_limit': 'Optional experimental limit on extra concurrent groups per pass. Omit for uncapped coverage. Never limits independent links or size points.',
+    'mode_passes': 'Maximum calibration passes for a per-link solve. Default 2 includes one replay to identify newly exposed modes.',
+    'initial_shortlist': 'When trace and measurement are enabled, challenge the initial prediction with this many distinct XMLs, including the incumbent. Default 1.',
+    'replay_selection': 'Skip fully replayed non-improving repair columns before SCIP selection.',
+    'symmetric_sketch': 'Optional automatic hierarchy for equal-size hosts. rail, tree (AR), weighted, locality or portfolio. The portfolio explores legal powers of two up to eight.',
+    'replication': 'Compatibility with an explicit disabled replication configuration. Only enabled=false is accepted.',
+    'output_homes': 'Causal places values in output slots when the old value is provably dead. Omit for standard allocation.',
+    'max_hotspot_candidates': 'Optional cap on ranked symbolic hotspot candidates. Correctness checks always cover the full program.',
     'name': 'Topology name, used only for identification.', 'ranks': 'Number of logical ranks in the task; within a node, the list of its ranks.',
     'nodes': 'Node groups covering every rank; node IDs do not replace actual host addresses.', 'id': 'Unique identifier within this configuration.',
     'gateways': 'Ranks that can serve as external connection endpoints for this node.', 'directed_links': 'Directed links, either direct or abstracted through switches; provide the reverse direction separately.',

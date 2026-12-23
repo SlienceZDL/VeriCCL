@@ -100,7 +100,7 @@ class _BackgroundWorkflow(PrimaryWorkflow):
         finally:
             lease.close(cleanup_confirmed=not self.context.active_jobs)
 
-    def compare(self, bundle, inputs, record):
+    def compare(self, bundle, inputs, record, *, calibrate=False):
         # These are CPU proposals. The foreground controller performs any
         # requested GPU acceptance at a request boundary before committing.
         decision = accept_candidate(self.best, bundle, {})
@@ -129,8 +129,12 @@ class LiveRepairEngine:
             payload_bytes=snapshot['inputs'].hyperparameters.slice_size_bytes)
         inputs = restricted_inputs(snapshot['inputs'], invalid, context)
         original = restricted_inputs(snapshot.get('original', snapshot['inputs']), invalid, context, prefix='original')
-        workflow = _BackgroundWorkflow(PrimaryRequest(original, cost_model=model), context,
+        # The foreground already completed synthesis. Use its in-memory
+        # snapshot directly, including any subsequent fault restrictions.
+        workflow = _BackgroundWorkflow(PrimaryRequest(original), context,
             budgets=self.budgets, parent_lease=lease)
+        workflow.initial_model = workflow.model = model
+        workflow.calibrated = True
         context.write_json('models/' + model.version + '.json', model_json(model))
         initial = snapshot['bundle']; proposal = None; status = 'not_started'
         workflow.best_inputs = inputs

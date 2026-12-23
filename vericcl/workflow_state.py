@@ -131,6 +131,9 @@ def save_checkpoint(context, inputs, budgets, model, bundle, *, phase, search=No
         for name in ('xml', 'sidecar'):
             if name in bundle_record:
                 checksums[bundle_record[name]] = hashlib.sha256(context.artifact(bundle_record[name]).read_bytes()).hexdigest()
+    pending_model = (extra or {}).get('pending_model')
+    if pending_model:
+        checksums[pending_model] = hashlib.sha256(context.artifact(pending_model).read_bytes()).hexdigest()
     initial_version = (extra or {}).get('initial_model_version')
     if initial_version:
         initial_relative = 'models/' + initial_version + '.json'

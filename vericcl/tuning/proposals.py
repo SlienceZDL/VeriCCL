@@ -77,6 +77,12 @@ def evaluate_proposals(bundle, domain, proposals, context, *, label):
             admitted.append(candidate)
         if not admitted:
             return outcome('no_valid_proposal' if attempts else 'no_proposal')
+        if context.lowering.inputs.request_config['sketch']['repair'].get('replay_selection'):
+            # Each column has already had its complete exact replay. Prune
+            # dominated columns before constructing the local SCIP model.
+            bound = Fraction(*incumbent.prediction.exact_completion_ratio)
+            admitted = [c for c in admitted if Fraction(*c.prediction.exact_completion_ratio) < bound]
+            evidence.append(dict(status='replay_screen', improving=len(admitted), family=label))
         best = None
         for start in range(0, len(admitted), context.candidate_batch_size):
             columns = (incumbent,) + tuple(admitted[start:start + context.candidate_batch_size])

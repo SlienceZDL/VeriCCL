@@ -140,21 +140,48 @@ def locate(execution, bundle, inputs, topology, model, *, settings=None, backend
     forbidden = forbidden_relation(s, inputs, n, execution.slice_bytes)
     link_res = s.relation(('rank', 'rank2', 'res2'), {(k.src_rank, k.dst_rank, res_index['link:%d:%d' % (k.src_rank, k.dst_rank)])
                                                       for k in topology.links})
+    tail_key = max(network, key=lambda key: (network[key].end, key))
+    critical_nodes = set(critical_chain(execution, network[tail_key].node))
+    critical = {execution.nodes[i].operation_id for i in critical_nodes if execution.nodes[i].operation_id}
+
+    def rank(value):   # hotspot ranking (score, bytes, id), best first
+        key = keys[value]
+        score = (resource_wait[key] + order_wait[key]) * (2.0 if key in critical else 1.0)
+        return (-score, -network[key].bytes, key)
+
     alt = s.false
     holder_table = {}
+    # Hot = Congested & Alt & Idle: alternatives are derived only for
+    # operations that are congested somewhere (the same Hot relation). With
+    # sketch.symbolic.max_hotspot_candidates, only the best-ranked congested
+    # operations (8 per detailed hotspot) are examined.
+    congested_ops = sorted({row[0] for row in congested_rows}, key=rank)
+    if full.max_hotspot_candidates is not None:
+        congested_ops = congested_ops[:8 * full.max_hotspot_candidates]
+    examined = set(congested_ops)
+    no_bans = s.is_empty(forbidden)
+    reach_by_destination = {}
     for key in keys:
         op = network[key]
-        if not op.contributors:
+        if not op.contributors or op_index[key] not in examined:
             continue
         owned = holders(execution, view, op)
         holder_table[key] = owned
         if not owned:
             continue
-        banned = s.exist(('slice', 'stage'), forbidden & s.set_of('slice', sorted(op.contributors)) & s.eq('stage', op.stage))
-        edges = allowed & ~banned
-        reach = s.eq('rank', op.dst_rank)
-        for _ in range(max(0, settings.max_alt_hops - 1)):
-            reach = reach | s.preimage(reach, edges, present=('rank',), nxt=('rank2',))
+        if no_bans:
+            edges = allowed
+            reach = reach_by_destination.get(op.dst_rank)
+        else:
+            banned = s.exist(('slice', 'stage'), forbidden & s.set_of('slice', sorted(op.contributors)) & s.eq('stage', op.stage))
+            edges = allowed & ~banned
+            reach = None
+        if reach is None:
+            reach = s.eq('rank', op.dst_rank)
+            for _ in range(max(0, settings.max_alt_hops - 1)):
+                reach = reach | s.preimage(reach, edges, present=('rank',), nxt=('rank2',))
+            if no_bans:   # without bans, reachability depends on the destination only
+                reach_by_destination[op.dst_rank] = reach
         firsts = (s.set_of('rank', sorted(owned)) & edges & s.rename(reach, {'rank': 'rank2'})
                   & ~(s.eq('rank', op.src_rank) & s.eq('rank2', op.dst_rank)))
         alt |= s.eq('op', op_index[key]) & s.exist(('rank', 'rank2'), firsts & link_res)
@@ -162,9 +189,6 @@ def locate(execution, bundle, inputs, topology, model, *, settings=None, backend
     hot_ops = s.values(s.exist(('res', 'res2', 'bucket'), hot), 'op')
 
     # -- related schedules and ranking ----------------------------------------------
-    tail_key = max(network, key=lambda key: (network[key].end, key))
-    critical_nodes = set(critical_chain(execution, network[tail_key].node))
-    critical = {execution.nodes[i].operation_id for i in critical_nodes if execution.nodes[i].operation_id}
     edges = s.relation(('op', 'op2'), {(op_index[a], op_index[b]) for a, b in operation_edges(execution)
                                        if a in op_index and b in op_index})
     upstream_of_tail = s.eq('op', op_index[tail_key])
@@ -173,6 +197,10 @@ def locate(execution, bundle, inputs, topology, model, *, settings=None, backend
         if grown == upstream_of_tail:
             break
         upstream_of_tail = grown
+    located_ops = len(hot_ops)
+    if full.max_hotspot_candidates is not None and len(hot_ops) > full.max_hotspot_candidates:
+        # Details for the best-ranked hotspots only (same score as below).
+        hot_ops = sorted(sorted(hot_ops, key=rank)[:full.max_hotspot_candidates])
     hotspots = []
     for value in hot_ops:
         key = keys[value]
@@ -216,7 +244,7 @@ def locate(execution, bundle, inputs, topology, model, *, settings=None, backend
                                                              for link in alternatives},
                                  'tail_cone_operations': len(cone_ops)},
                                 affects_tail))
-    located = len(hotspots)
+    located = located_ops
     if settings.tail_only:
         hotspots = [item for item in hotspots if item.affects_tail]
     hotspots.sort(key=lambda h: (-h.score, -network[h.operation_id].bytes, h.operation_id))
@@ -227,5 +255,6 @@ def locate(execution, bundle, inputs, topology, model, *, settings=None, backend
                 'max_link_utilization': max(busy_links, default=0.0),
                 'idle_link_buckets': sum(value < settings.idle_utilization_threshold for value in busy_links),
                 'resource_wait_us': sum(resource_wait.values()), 'order_wait_us': sum(order_wait.values()),
-                'critical_path_length': len(critical), 'bdd_nodes': s.node_count()}
+                'critical_path_length': len(critical), 'bdd_nodes': s.node_count(),
+                'detailed_hotspot_operations': len(hot_ops), 'examined_congested_operations': len(examined)}
     return HotspotReport(tuple(hotspots[:settings.max_hotspots]), counters, settings, dict(utilization))

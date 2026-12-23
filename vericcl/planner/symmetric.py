@@ -1,0 +1,419 @@
+"""Representative SCIP trees with deterministic rail and channel expansion.
+
+Each sketch generates network operations, never XML. Storage, endpoint order,
+capacity, symbolic correctness and replay are checked by the standard gate.
+Heterogeneous links are allowed: the representative tree minimizes logical
+depth only. Physical times are evaluated on the actual directed paths.
+"""
+from dataclasses import replace
+from collections import defaultdict
+from vericcl.errors import SemanticError
+from vericcl.semantics.collective import CollectiveKind
+from vericcl.xml.v5_model import NetworkCandidate, NetworkOperation
+
+try:   # imported with the module (process start), not inside the timed stage
+    import pyscipopt as _scip
+except ImportError:  # pragma: no cover - SCIP is a hard dependency of the solver
+    _scip = None
+
+SKETCHES = ('rail', 'tree', 'weighted', 'locality', 'portfolio')
+_TREES = {}
+
+
+def sketch_setting(inputs):
+    config = inputs.request_config
+    if not config:
+        return None
+    return config['atom'].get('strategies', {}).get('symmetric_sketch')
+
+
+def portfolio_domain(inputs, domain, lease):
+    """Add legal channel/slice combinations only for an unspecified partition."""
+    from vericcl.planner.parameters import initial_parameter_domain
+    allowed = {1, 2, 4, 8}
+    requested = inputs.request_config['sketch']['solver'].get('channel_candidates')
+    if requested:
+        allowed.intersection_update(requested)
+    selected = [c for c in domain.candidates if c.channels in allowed]
+    if sketch_setting(inputs) == 'portfolio' and inputs.hyperparameters.slice_size_bytes is None:
+        _, width = _shape(inputs.request_config['topology'])
+        ar = inputs.collective.kind is CollectiveKind.ALL_REDUCE
+        unit = width if ar else 1
+        total = inputs.hyperparameters.total_size_bytes
+        from vericcl.input.schema import DATATYPE_BYTES
+        element = DATATYPE_BYTES[inputs.collective.datatype]
+        for tiles in (4, 8, 16):
+            count = unit * tiles
+            if total % (count * element):
+                continue
+            choices = initial_parameter_domain(inputs, fixed_slice_bytes=total // count, lease=lease)
+            selected.extend(c for c in choices.candidates if c.channels in allowed and c.channels <= tiles)
+        selected = [c for c in selected if c.slice_count % unit == 0]
+    unique = {(c.channels, c.slice_bytes): c for c in selected}
+    return replace(domain, candidates=tuple(unique[k] for k in sorted(unique)))
+
+
+def _shape(topology):
+    nodes = sorted(topology['nodes'], key=lambda node: node['id'])
+    size = len(nodes[0]['ranks'])
+    for index, node in enumerate(nodes):
+        if list(node['ranks']) != list(range(index * size, (index + 1) * size)):
+            raise SemanticError('symmetric sketch needs equal nodes with consecutive ranks')
+    if size * len(nodes) != topology['ranks']:
+        raise SemanticError('symmetric sketch nodes do not cover the topology')
+    return len(nodes), size
+
+
+def _links(topology):
+    return {(edge['src'], edge['dst']): edge for edge in topology['directed_links']}
+
+
+def _tree_model(size, mode, lease):
+    """Representative MILP: (parent, child, step) edges of the intra-node
+    broadcast ("bcast") or reduce ("reduce") tree rooted at GPU 0, minimizing
+    the number of time steps. For "reduce" an edge is child -> parent."""
+    key = (size, mode)
+    if key in _TREES:
+        return _TREES[key]
+    if size == 1:
+        _TREES[key] = ()
+        return ()
+    if _scip is None:
+        raise SemanticError('symmetric sketch needs PySCIPOpt')
+    # Horizon pruning: ceil(log2 G) steps. A binomial tree needs exactly that
+    # many steps, so the pruned space still holds a solution, and no reduce
+    # tree can be shorter (one incoming partial per accumulator and step at
+    # most halves the number of open partials), so the reduce optimum is kept.
+    horizon = max(1, (size - 1).bit_length())
+    steps = range(1, horizon + 1)
+    others = range(1, size)
+    model = _scip.Model('symmetric-%s-%d' % (mode, size))
+    model.hideOutput()
+    lease.check()
+    model.setParam('limits/time', max(.001, min(10., lease.remaining_seconds())))
+    model.setParam('parallel/maxnthreads', 1)
+    span = model.addVar('span', lb=0, ub=horizon, vtype='I')
+    x = {}
+    if mode == 'bcast':
+        # x[u, v, s]: v receives the slice from u at step s
+        for u in range(size):
+            for v in others:
+                if u != v:
+                    for s in steps:
+                        x[u, v, s] = model.addVar('x_%d_%d_%d' % (u, v, s), vtype='B')
+        for v in others:
+            model.addCons(_scip.quicksum(x[u, v, s] for u in range(size) if u != v for s in steps) == 1)
+        for u in others:
+            for v in others:
+                if u == v:
+                    continue
+                for s in steps:
+                    held = _scip.quicksum(x[w, u, t] for w in range(size) if w != u for t in steps if t < s)
+                    model.addCons(x[u, v, s] <= held)
+        for key_, var in x.items():
+            model.addCons(span >= key_[2] * var)
+    elif mode == 'reduce':
+        # x[v, u, s]: v sends its partial to u (receive-reduce) at step s
+        for v in others:
+            for u in range(size):
+                if u != v:
+                    for s in steps:
+                        x[v, u, s] = model.addVar('x_%d_%d_%d' % (v, u, s), vtype='B')
+        send = {v: _scip.quicksum(s * x[v, u, s] for u in range(size) if u != v for s in steps) for v in others}
+        for v in others:
+            model.addCons(_scip.quicksum(x[v, u, s] for u in range(size) if u != v for s in steps) == 1)
+        for u in range(size):
+            for s in steps:
+                # one incoming partial per step and accumulator
+                model.addCons(_scip.quicksum(x[v, u, s] for v in others if v != u) <= 1)
+        for v in others:
+            for w in others:
+                if w == v:
+                    continue
+                for s in steps:
+                    # v sends after every partial it receives
+                    model.addCons(send[v] >= (s + 1) * x[w, v, s])
+        for key_, var in x.items():
+            model.addCons(span >= key_[2] * var)
+    else:
+        raise SemanticError('unknown tree mode %r' % mode)
+    model.setObjective(span, 'minimize')
+    model.optimize()
+    lease.check()
+    if model.getNSols() == 0:
+        model.freeProb()
+        raise SemanticError('symmetric %s tree MILP has no solution' % mode)
+    solution = model.getBestSol()
+    edges = []
+    for (a, b, s), var in x.items():
+        if model.getSolVal(solution, var) > 0.5:
+            if mode == 'bcast':
+                edges.append((a, b, s))     # parent a -> child b
+            else:
+                edges.append((a, b, s))     # child a -> parent b
+    edges.sort(key=lambda item: (item[2], item[0], item[1]))
+    _TREES[key] = tuple(edges)
+    model.freeProb()
+    return _TREES[key]
+
+
+class _Emitter:
+    def __init__(self, n, lease):
+        self.n = n
+        self.lease = lease
+        self.operations = []
+        self.pairs = {}
+
+    def emit(self, identifier, kind, src, dst, contributors, target, dependencies, stage, priority):
+        if self.lease is not None and not len(self.operations) & 4095:
+            self.lease.check()
+        key = (src, dst) if src < dst else (dst, src)
+        participants = self.pairs.get(key)
+        if participants is None:
+            participants = self.pairs[key] = key
+        self.operations.append(NetworkOperation(identifier, kind, src, dst, 0, stage, contributors, target,
+                                                participants, dependencies, frozenset(), priority))
+
+
+class _LocalTrees:
+    """Build directional intra-host trees with nominal service times.
+
+    Grow a connected tree from the owner. Prefer edges with low accumulated
+    work, breaking ties by shortest arrival. For reductions grow on the
+    transpose and emit in reverse order, after all descendants are ready.
+    """
+    def __init__(self, links, size, payload, *, locality=False):
+        self.locality = locality
+        self.links, self.size, self.payload = links, size, payload
+        self.load = defaultdict(float)
+
+    def build(self, node, owner, reduce=False):
+        def rank(i):
+            return node * self.size + (i + owner) % self.size
+        ready, edges = {0: 0.}, []
+        while len(ready) < self.size:
+            options = []
+            for parent in ready:
+                for child in range(1, self.size):
+                    if child in ready:
+                        continue
+                    src, dst = (child, parent) if reduce else (parent, child)
+                    key = rank(src), rank(dst)
+                    link = self.links.get(key)
+                    if link is None:
+                        continue
+                    cost = link['alpha_us'] + self.payload * link['beta_us_per_byte']
+                    finish = max(ready[parent], self.load[key]) + cost
+                    # Load balancing alone may send the same contribution
+                    # across an expensive boundary several times. Grow the
+                    # low-cost connected component first, then cross once
+                    # and fan out there. Break ties by the parent's readiness
+                    # and existing load; use the transposed graph for reduce.
+                    priority = ((cost, ready[parent], self.load[key]) if self.locality
+                                else (finish, cost))
+                    options.append((priority, parent, child, key, src, dst, finish, cost))
+            if not options:
+                raise SemanticError('no directed spanning tree for this local owner')
+            _, parent, child, key, src, dst, finish, cost = min(options)
+            ready[child] = finish
+            self.load[key] += cost
+            edges.append((src, dst))
+        if reduce:
+            edges.reverse()
+        return [(src, dst, step) for step, (src, dst) in enumerate(edges, 1)]
+
+
+def _allgather(links, nodes, size, n, lease, local_trees):
+    for node in range(nodes):
+        for local in range(size):
+            rank = node * size + local
+            if (rank, ((node + 1) % nodes) * size + local) not in links and nodes > 1:
+                raise SemanticError('AllGather rail sketch needs rail links node k -> node k+1')
+    bcast = _tree_model(size, 'bcast', lease) if not local_trees else ()
+    depth = max((s for _, _, s in bcast), default=size - 1)
+    out = _Emitter(n, lease)
+    for origin in range(nodes):
+        for local in range(size):
+            origin_rank = origin * size + local
+            for position in range(n):
+                contributor = origin_rank * n + position
+                contributors = frozenset((contributor,))
+                prefix = 'g%d.' % contributor
+
+                def spread(node, holder_op, level, tag):
+                    # broadcast tree rooted at the rail GPU `local` of `node`
+                    producer = {0: holder_op}
+                    base = node * size
+                    tree = local_trees.build(node, local) if local_trees else bcast
+                    for parent, child, step in tree:
+                        src = base + (parent + local) % size
+                        dst = base + (child + local) % size
+                        identifier = '%s%s%d.%d' % (prefix, tag, parent, child)
+                        dep = producer[parent]
+                        out.emit(identifier, 'send', src, dst, contributors, contributors,
+                                 frozenset((dep,)) if dep else frozenset(), level[0], level[1] + step)
+                        producer[child] = identifier
+
+                spread(origin, None, (0, 0.), 'o')
+                previous = None
+                for hop in range(1, nodes):
+                    src = ((origin + hop - 1) % nodes) * size + local
+                    dst = ((origin + hop) % nodes) * size + local
+                    identifier = '%sh%d' % (prefix, hop)
+                    out.emit(identifier, 'send', src, dst, contributors, contributors,
+                             frozenset((previous,)) if previous else frozenset(), hop,
+                             float(hop * (depth + 1)))
+                    previous = identifier
+                    spread((origin + hop) % nodes, identifier, (hop, float(hop * (depth + 1))), 'r%d.' % hop)
+    return out.operations
+
+
+def _allreduce(links, nodes, size, n, lease, local_trees, *, tree):
+    dims = nodes.bit_length() - 1
+    if nodes < 1 or 1 << dims != nodes:
+        raise SemanticError('AllReduce rail sketch needs a power-of-two node count')
+    if n % size:
+        raise SemanticError('AllReduce rail sketch needs a multiple of %d slices per rank' % size)
+    for node in range(nodes):
+        for local in range(size):
+            for d in range(dims):
+                peer = (node ^ (1 << d)) * size + local
+                if (node * size + local, peer) not in links:
+                    raise SemanticError('AllReduce rail sketch needs hypercube rail links')
+    reduce_tree = _tree_model(size, 'reduce', lease) if not local_trees else ()
+    bcast = _tree_model(size, 'bcast', lease) if not local_trees else ()
+    rdepth = max((s for _, _, s in reduce_tree), default=size - 1)
+    out = _Emitter(n, lease)
+    ranks = nodes * size
+    for position in range(n):
+        owner = position % size
+        target = frozenset(rank * n + position for rank in range(ranks))
+        state = {}
+        for rank in range(ranks):
+            state[rank] = (frozenset((rank * n + position,)), None)
+        prefix = 'a%d.' % position
+
+        def rrc(identifier, src, dst, stage, priority):
+            held, producer = state[src]
+            acc, acc_producer = state[dst]
+            if held & acc:
+                raise SemanticError('symmetric AllReduce sketch reduces a contribution twice')
+            dependencies = frozenset(item for item in (producer, acc_producer) if item)
+            out.emit(identifier, 'rrc', src, dst, held, target, dependencies, stage, priority)
+            return held | acc, identifier
+
+        # 1. intra-node reduce to the owner
+        for node in range(nodes):
+            base = node * size
+            inward = local_trees.build(node, owner, reduce=True) if local_trees else reduce_tree
+            for child, parent, step in inward:
+                src = base + (child + owner) % size
+                dst = base + (parent + owner) % size
+                state[dst] = rrc('%sp%d.%d.%d' % (prefix, node, child, parent), src, dst, 0, float(step))
+        # XOR translation preserves every edge of the rail hypercube.
+        depth = dims
+        if tree:
+            root = (position // size) % nodes
+            for d in range(dims):
+                for base in range(0, nodes, 2 << d):
+                    src = ((base + (1 << d)) ^ root) * size + owner
+                    dst = (base ^ root) * size + owner
+                    state[dst] = rrc('%sq%d.%d' % (prefix, d, base), src, dst, 1+d, float(rdepth+1+d))
+            depth = 2 * dims
+            for d in reversed(range(dims)):
+                for base in range(0, nodes, 2 << d):
+                    src = (base ^ root) * size + owner
+                    dst = ((base + (1 << d)) ^ root) * size + owner
+                    key = '%sv%d.%d' % (prefix, d, base)
+                    stage = depth - d
+                    out.emit(key, 'send', src, dst, target, target, frozenset([state[src][1]]),
+                             stage, float(rdepth + stage))
+                    state[dst] = (target, key)
+        else:
+            # 2. recursive doubling of the owners' partial sums on rail `owner`
+            for d in range(dims):
+                updates = {}
+                for node in range(nodes):
+                    src = node * size + owner
+                    dst = (node ^ (1 << d)) * size + owner
+                    updates[dst] = rrc('%sx%d.%d' % (prefix, d, node), src, dst, 1 + d, float(rdepth + 1 + d))
+                state.update(updates)
+        # 3. intra-node broadcast of the full sum
+        for node in range(nodes):
+            base = node * size
+            producer = {0: state[base + owner][1]}
+            outward = local_trees.build(node, owner) if local_trees else bcast
+            for parent, child, step in outward:
+                src = base + (parent + owner) % size
+                dst = base + (child + owner) % size
+                identifier = '%sb%d.%d.%d' % (prefix, node, parent, child)
+                dep = producer[parent]
+                out.emit(identifier, 'send', src, dst, target, target,
+                         frozenset((dep,)) if dep else frozenset(), 1 + depth, float(rdepth + depth + step))
+                producer[child] = identifier
+    return out.operations
+
+
+def _lane(op, kind, nodes, size, n, width):
+    tag = min(op.target_contributors)
+    tile = (tag % n) // (size if kind is CollectiveKind.ALL_REDUCE else 1)
+    if width <= 4 or op.src_rank // size == op.dst_rank // size:
+        return tile % min(4, width)
+    if kind is CollectiveKind.ALL_GATHER:
+        origin = (tag // n) // size
+        hop = (op.src_rank // size - origin) % nodes
+        return ((op.src_rank * (nodes - 1) + hop) * n + tile) % width
+    # Rotate the second wave so a lane can carry both a partial and a result.
+    tiles = n // size
+    rotation = tile // width - (tiles - 1) // width
+    return (tile + rotation + (op.src_rank % size) * (tiles % width or 1)) % width
+
+
+def symmetric_candidates(inputs, lease):
+    sketch = sketch_setting(inputs)
+    config = inputs.request_config
+    atom = config['atom']
+    if (sketch not in SKETCHES or atom['manual']['enabled'] or atom.get('stage_num') is not None
+            or atom.get('forbidden_transfers')
+            or inputs.selected_synthesis_method != 'hierarchy'):
+        raise SemanticError('rail plans require automatic hierarchy without fixed manual stages')
+    topology = config['topology']
+    nodes, size = _shape(topology)
+    if nodes > 1 and any(set(node['ranks']) != set(node['gateways']) for node in topology['nodes']):
+        raise SemanticError('each rail owner must be an allowed gateway')
+    links = _links(topology)
+    n = inputs.hyperparameters.slice_count
+    width = inputs.solver.max_channels
+    kind = inputs.collective.kind
+    if width not in {1, 2, 4, 8}:
+        raise SemanticError('rail search uses 1, 2, 4 or 8 channels')
+    if kind is CollectiveKind.ALL_GATHER and sketch != 'tree':
+        plans = ('weighted', 'rail') if sketch == 'portfolio' else (sketch,)
+    elif kind is CollectiveKind.ALL_REDUCE:
+        plans = (('weighted', 'tree', 'rail') if nodes > 1 else ('weighted', 'rail')) if (
+            sketch == 'portfolio') else (sketch,)
+    else:
+        raise SemanticError('rail plans support AG or AR; rotating trees require AR')
+    if sketch == 'portfolio' and any(len({(e['alpha_us'], e['beta_us_per_byte'])
+                                         for (a, b), e in links.items() if a // size == b // size == node}) > 1
+                                     for node in range(nodes)):
+        plans = ('locality',) + plans
+    for plan in plans:
+        local_trees = (_LocalTrees(links, size, inputs.hyperparameters.slice_size_bytes,
+                                   locality=plan == 'locality')
+                       if plan in {'weighted', 'locality'} else None)
+        if kind is CollectiveKind.ALL_GATHER:
+            ops = _allgather(links, nodes, size, n, lease, local_trees)
+        else:
+            ops = _allreduce(links, nodes, size, n, lease, local_trees, tree=plan != 'rail')
+        operations = []
+        for op in ops:
+            if (op.src_rank, op.dst_rank) not in links:
+                raise SemanticError('rail plan requires a missing directed topology edge')
+            lane = _lane(op, kind, nodes, size, n, width)
+            if local_trees and op.src_rank // size == op.dst_rank // size:
+                part = min(op.target_contributors) % n
+                lane = (part if kind is CollectiveKind.ALL_GATHER else part // size) % width
+            operations.append(replace(op, channel=lane))
+        yield NetworkCandidate(inputs.rank_count, n, inputs.hyperparameters.slice_size_bytes,
+                               tuple(operations), 'symmetric_' + plan)

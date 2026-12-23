@@ -27,6 +27,7 @@ def build_parser():
     commands = parser.add_subparsers(dest='command', required=True)
     from vericcl.cli.lifecycle import new_run, inspect_run, resume_run
     solve = commands.add_parser('solve', help='run the full synthesis and tuning loop with explicit configuration')
+    solve.add_argument('--model', type=Path, help='apply a compatible calibration after nominal synthesis')
     _inputs(solve); solve.set_defaults(handler=new_run)
     verify = commands.add_parser('verify', help='check existing XML; explicitly enable repair with --tune')
     _inputs(verify)

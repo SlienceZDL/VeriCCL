@@ -46,6 +46,9 @@ def _cache_path(context):
 
 
 def run_calibration(context, model, *, initial=None, driver=None, jobs=None):
+    if context.inputs.request_config['sketch']['calibration'].get('granularity') == 'per_link':
+        from .directed import run_directed
+        return run_directed(context, model, initial=initial, driver=driver, jobs=jobs)
     policy = FitPolicy(context.inputs.request_config['sketch']['calibration']['max_relative_fit_error'], lease=context.lease)
     original, current = initial or model, model
     starting = model

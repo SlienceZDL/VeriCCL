@@ -92,11 +92,44 @@
             null
           ],
           "minLength": 1
+        },
+        "symmetric_sketch": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "rail",
+            "tree",
+            "weighted",
+            "locality",
+            "portfolio",
+            null
+          ],
+          "minLength": 1
         }
       },
       "required": [],
       "additionalProperties": false,
       "default": {}
+    },
+    "replication": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "enum": [
+            false
+          ]
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "additionalProperties": false
     },
     "manual": {
       "type": [

@@ -29,6 +29,18 @@ def solve_event_columns(bundles, context):
     if any(bundle.prediction.model_version != model_data.version for bundle in bundles):
         raise SemanticError('event columns must share the current model')
     with model_lease(context.lowering.inputs, context) as (lease, threads):
+        if any(getattr(b.executable, 'round_bytes', None) for b in bundles):
+            from dataclasses import replace
+            from vericcl.performance.rounds import expand
+            from vericcl.performance.simulation import predict
+            physical = []
+            for bundle in bundles:
+                executable, _ = expand(bundle.executable, lease)
+                replay = predict(executable, model_data, exact=True, lease=lease)
+                if replay.exact_completion_ratio != bundle.prediction.exact_completion_ratio:
+                    raise SemanticError('physical event column differs from logical replay')
+                physical.append(replace(bundle, executable=executable, prediction=replay))
+            bundles = tuple(physical)
         module, model = ScipAdapter.create_model('vericcl-local-event-columns')
         try:
             ScipAdapter.configure(model, seed=context.lowering.inputs.solver.solver_seed,

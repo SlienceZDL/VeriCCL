@@ -50,6 +50,8 @@ class Executable:
     operations: tuple[WorkOperation, ...]
     output_operations: tuple[str, ...] | None = None
     context: Mapping[str, object] = field(default_factory=dict)
+    round_bytes: int | None = None
+    round_edges: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self):
         operations = tuple(self.operations)

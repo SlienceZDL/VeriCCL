@@ -124,8 +124,13 @@ SKETCH = obj({
         "chain_steps": scalar("integer", minimum=1, default=8),
         "chain_max_bytes": scalar("integer", minimum=1, default=4194304),
         "equivalence_classes": flag(True),
+        "granularity": scalar("string", enum=("legacy", "per_link")),
+        "mode_policy": scalar("string", enum=("observed", "full")),
+        "mode_limit": integer(),
+        "mode_passes": scalar("integer", minimum=1),
         "candidate_limit": scalar("integer", minimum=1, default=2)}),
-    "trace_and_measure": section({"enabled": flag(), "pairs": scalar("integer", minimum=1, default=20),
+    "trace_and_measure": section({"enabled": flag(),
+        "initial_shortlist": scalar("integer", minimum=1), "pairs": scalar("integer", minimum=1, default=20),
         "warmup_iterations": integer(default=5), "timed_iterations": scalar("integer", minimum=1, default=20),
         "max_rounds": scalar("integer", minimum=1, default=3), "max_cv": positive(default=0.05),
         "min_relative_gain": scalar("number", minimum=0, maximum=1, default=0),
@@ -136,8 +141,9 @@ SKETCH = obj({
         "fifo_slots": scalar("integer", minimum=1, default=8), "chunk_steps": scalar("integer", minimum=1, default=4),
         "max_related_operations": scalar("integer", minimum=1, default=48),
         "max_order_hints": scalar("integer", minimum=1, default=32),
-        "max_plan_choices": scalar("integer", minimum=1, default=6)}),
-    "repair": section({"mode": scalar("string", enum=("strategy_first", "joint"), default="strategy_first"),
+        "max_plan_choices": scalar("integer", minimum=1, default=6),
+        "max_hotspot_candidates": scalar("integer", minimum=1)}),
+    "repair": section({"replay_selection": scalar("boolean"), "mode": scalar("string", enum=("strategy_first", "joint"), default="strategy_first"),
         "candidate_batch_size": scalar("integer", minimum=1, default=4),
         "analysis_batch_size": scalar("integer", minimum=1, default=16),
         "refinement_factors": array(scalar("integer", minimum=2), default=[2, 4, 8]),
@@ -185,7 +191,9 @@ ATOM = obj({
     "M_switch": scalar("integer", minimum=1), "stage_num": scalar("integer", minimum=1, default=None),
     "forbidden_transfers": array(array(integer(), min_items=4, max_items=4), default=[]),
     "strategies": section({"symmetry": flag(), "shortest_paths": flag(), "batching": flag(),
-        "objective_mode": scalar("string", enum=("latency", "throughput", "auto"), default=None)}),
+        "objective_mode": scalar("string", enum=("latency", "throughput", "auto"), default=None),
+        "symmetric_sketch": scalar("string", enum=("rail", "tree", "weighted", "locality", "portfolio"))}),
+    "replication": obj({"enabled": scalar("boolean", enum=(False,))}, required=("enabled",)),
     "manual": section({"enabled": flag(), "nodes": array(MANUAL_NODE, default=[])}),
 })
 
@@ -201,6 +209,7 @@ RUNTIME = obj({
         "send_tbs_per_channel": scalar("integer", minimum=1, maximum=32, default=32),
         "recv_tbs_per_channel": scalar("integer", minimum=1, maximum=32, default=32),
         "dependency_id": integer(maximum=127, default=127), "buffer_offset": integer(maximum=32767, default=32767)}),
+    "output_homes": scalar("string", enum=("eager", "causal")),
     "tb_layout": scalar("string", enum=("separate", "fused"), default="separate"),
     "xml_size_range": section({"min_bytes": scalar("integer", minimum=0, default=0),
                                "max_bytes": scalar("integer", minimum=1, default=4294967296)}),
@@ -377,6 +386,8 @@ def _validate_enabled(config, purpose):
             for key in ("max_repair_per_round_s", "max_repair_total_s"):
                 _required(budgets, key, "sketch.budgets")
     calibration, measured = sketch["calibration"], sketch["trace_and_measure"]
+    if calibration.get("mode_policy") == "full" and "mode_limit" in calibration:
+        raise InputValidationError("sketch.calibration.mode_policy=full requires an uncapped mode domain")
     if calibration["enabled"] or measured["enabled"] or purpose == "calibrate":
         for key in ("max_online_validation_per_round_s", "max_online_validation_total_s"):
             _required(budgets, key, "sketch.budgets")

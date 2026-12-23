@@ -399,6 +399,18 @@
       "additionalProperties": false,
       "default": {}
     },
+    "output_homes": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "eager",
+        "causal",
+        null
+      ],
+      "minLength": 1
+    },
     "tb_layout": {
       "type": [
         "string",

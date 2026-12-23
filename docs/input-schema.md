@@ -103,9 +103,14 @@ The object/array rows below describe configuration sections, and subsequent rows
 | `sketch.calibration.chain_steps` | integer | `8` | May be omitted or null; ≥1, ≤9223372036854775807 | Consecutive steps per probe flow on one TB. Fitting uses time per step to capture pipelining; set to 1 for single-step probes. |
 | `sketch.calibration.chain_max_bytes` | integer | `4194304` | May be omitted or null; ≥1, ≤9223372036854775807 | Maximum total bytes in a probe chain. Large payloads shorten the chain to at least one step, limiting calibration time. |
 | `sketch.calibration.equivalence_classes` | boolean | `true` | May be omitted or null; — | Group structurally equivalent links and concurrency patterns. Measure one representative per class and apply qualified results to its members. |
+| `sketch.calibration.granularity` | string | `unspecified` | Checked when enabled; legacy / per_link | Use per_link for independent directed curves, actual Simple pieces and per-TB loop replay. Omit for legacy calibration. |
+| `sketch.calibration.mode_policy` | string | `unspecified` | Checked when enabled; observed / full | Full retains the complete channel and shared-pair sweep. Solve normally follows observed launch and transfer groups. Standalone calibration has no XML and uses the full domain. |
+| `sketch.calibration.mode_limit` | integer | `unspecified` | Checked when enabled; ≥0, ≤9223372036854775807 | Optional experimental limit on extra concurrent groups per pass. Omit for uncapped coverage. Never limits independent links or size points. |
+| `sketch.calibration.mode_passes` | integer | `unspecified` | Checked when enabled; ≥1, ≤9223372036854775807 | Maximum calibration passes for a per-link solve. Default 2 includes one replay to identify newly exposed modes. |
 | `sketch.calibration.candidate_limit` | integer | `2` | May be omitted or null; ≥1, ≤9223372036854775807 | Candidates per slice size selected by the initial prediction for first-round calibration; measure the patterns these candidates use. |
 | `sketch.trace_and_measure` | object | `{}` | May be omitted or null; — | One switch controls detailed tracing and the formal measured-gain threshold for candidates; disabled by default. |
 | `sketch.trace_and_measure.enabled` | boolean | `false` | May be omitted or null; — | Enable the feature in this configuration section. |
+| `sketch.trace_and_measure.initial_shortlist` | integer | `unspecified` | Checked when enabled; ≥1, ≤9223372036854775807 | When trace and measurement are enabled, challenge the initial prediction with this many distinct XMLs, including the incumbent. Default 1. |
 | `sketch.trace_and_measure.pairs` | integer | `20` | May be omitted or null; ≥1, ≤9223372036854775807 | Predetermined number of paired AB/BA launches; must be an even number of at least 2. |
 | `sketch.trace_and_measure.warmup_iterations` | integer | `5` | May be omitted or null; ≥0, ≤9223372036854775807 | Warmup iterations per launch; detailed tracing resets after warmup and records one iteration. |
 | `sketch.trace_and_measure.timed_iterations` | integer | `20` | May be omitted or null; ≥1, ≤9223372036854775807 | Timed iterations per launch without detailed tracing. |
@@ -125,7 +130,9 @@ The object/array rows below describe configuration sections, and subsequent rows
 | `sketch.symbolic.max_related_operations` | integer | `48` | May be omitted or null; ≥1, ≤9223372036854775807 | Maximum related operations per hotspot, including resource competitors, ordering predecessors, and dependencies leading to completion. |
 | `sketch.symbolic.max_order_hints` | integer | `32` | May be omitted or null; ≥1, ≤9223372036854775807 | Maximum TB-order suggestions per analysis round. |
 | `sketch.symbolic.max_plan_choices` | integer | `6` | May be omitted or null; ≥1, ≤9223372036854775807 | Candidate paths per transfer considered by the BDD decision filter during bottleneck repair. |
+| `sketch.symbolic.max_hotspot_candidates` | integer | `unspecified` | Checked when enabled; ≥1, ≤9223372036854775807 | Optional cap on ranked symbolic hotspot candidates. Correctness checks always cover the full program. |
 | `sketch.repair` | object | `{}` | May be omitted or null; — | Division of analysis and solving work during repair. |
+| `sketch.repair.replay_selection` | boolean | `unspecified` | Checked when enabled; — | Skip fully replayed non-improving repair columns before SCIP selection. |
 | `sketch.repair.mode` | string | `"strategy_first"` | May be omitted or null; strategy_first / joint | strategy_first selects a strategy first; joint selects valid decisions jointly. |
 | `sketch.repair.candidate_batch_size` | integer | `4` | May be omitted or null; ≥1, ≤9223372036854775807 | Candidates sent to local SCIP per batch; does not limit the total search. |
 | `sketch.repair.analysis_batch_size` | integer | `16` | May be omitted or null; ≥1, ≤9223372036854775807 | Analysis suggestions per batch; expand further when exhausted. |
@@ -198,6 +205,9 @@ The object/array rows below describe configuration sections, and subsequent rows
 | `atom.strategies.shortest_paths` | boolean | `false` | May be omitted or null; — | Enable candidate path reduction. |
 | `atom.strategies.batching` | boolean | `false` | May be omitted or null; — | Explicitly enable batching for hierarchical solving; the constructive tree method manages batches by its own rules. |
 | `atom.strategies.objective_mode` | string | `null` | May be omitted or null; latency / throughput / auto | Explicitly select a latency or throughput objective, or choose automatically by message size. |
+| `atom.strategies.symmetric_sketch` | string | `unspecified` | Checked when enabled; rail / tree / weighted / locality / portfolio | Optional automatic hierarchy for equal-size hosts. rail, tree (AR), weighted, locality or portfolio. The portfolio explores legal powers of two up to eight. |
+| `atom.replication` | object | `unspecified` | Checked when enabled; — | Compatibility with an explicit disabled replication configuration. Only enabled=false is accepted. |
+| `atom.replication.enabled` | boolean | `unspecified` | Required; False | Enable the feature in this configuration section. |
 | `atom.manual` | object | `{}` | May be omitted or null; — | Explicit manual plan, used only when enabled=true. |
 | `atom.manual.enabled` | boolean | `false` | May be omitted or null; — | Enable the feature in this configuration section. |
 | `atom.manual.nodes` | array | `[]` | May be omitted or null; — | Manual logical nodes; each specifies a group, operator, dependencies, and optional state contracts. |
@@ -276,6 +286,7 @@ The object/array rows below describe configuration sections, and subsequent rows
 | `runtime.limits.recv_tbs_per_channel` | integer | `32` | May be omitted or null; ≥1, ≤32 | Maximum receive TBs per channel. |
 | `runtime.limits.dependency_id` | integer | `127` | May be omitted or null; ≥0, ≤127 | Maximum dependency ID. |
 | `runtime.limits.buffer_offset` | integer | `32767` | May be omitted or null; ≥0, ≤32767 | Maximum buffer slice offset. |
+| `runtime.output_homes` | string | `unspecified` | Checked when enabled; eager / causal | Causal places values in output slots when the old value is provably dead. Omit for standard allocation. |
 | `runtime.tb_layout` | string | `"separate"` | May be omitted or null; separate / fused | Separate send/receive layout by default; fused requires explicit selection. |
 | `runtime.xml_size_range` | object | `{}` | May be omitted or null; — | Message-size interval [min_bytes, max_bytes) in which MSCCL selects this XML. |
 | `runtime.xml_size_range.min_bytes` | integer | `0` | May be omitted or null; ≥0, ≤9223372036854775807 | Inclusive lower bound, defaulting to 0. |

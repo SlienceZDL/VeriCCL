@@ -106,6 +106,8 @@ class ProbeContext:
     # ProbeClasses: when set, each isomorphic link/mode class is measured once
     # and its qualified components are published to every member.
     classes: object = None
+    # Union of resolved partitions in this campaign, including tail pieces.
+    slice_sizes: tuple = ()
 
 
 def _category(mode):
@@ -140,7 +142,9 @@ MAX_BUFFSIZE = 2**31 - 1
 def probe_buffsize(inputs):
     """NCCL_BUFFSIZE used by calibration probes.
 
-    A probe carries one application slice S in a single Simple step, and the
+    Per-link probes retain the runtime buffer and sample the physical
+    pieces (including any final remainder). In legacy mode a probe carries
+    one application slice S in a single Simple step, and the
     default payload ladder adds a point at 2*S so the linear fit brackets S.
     The runtime buffer only has to hold one pipelined piece of a slice, so it
     can be smaller; probes then raise it to the smallest value whose Simple
@@ -149,7 +153,7 @@ def probe_buffsize(inputs):
     element = DATATYPE_BYTES[inputs.collective.datatype]
     runtime = int(inputs.request_config['runtime']['environment']['NCCL_BUFFSIZE'])
     size = inputs.hyperparameters.slice_size_bytes
-    if size is None:
+    if size is None or inputs.request_config['sketch']['calibration'].get('granularity') == 'per_link':
         return runtime
     supplied = tuple(v for v in inputs.request_config['sketch']['calibration']['payload_sizes']
                      if isinstance(v, int) and not isinstance(v, bool))
@@ -169,6 +173,32 @@ def payload_sizes(context):
     element = DATATYPE_BYTES[inputs.collective.datatype]
     maximum = simple_payload_capacity(probe_buffsize(inputs), element)
     size = inputs.hyperparameters.slice_size_bytes
+    if inputs.request_config['sketch']['calibration'].get('granularity') == 'per_link' and size:
+        # Use the same physical buffer as the executor. The last partial
+        # piece and the upper end of the steady-state range are both useful.
+        if maximum < 3 * element:
+            raise SemanticError('per-link calibration requires three distinct Simple payloads')
+        supplied = tuple(inputs.request_config['sketch']['calibration']['payload_sizes'])
+        if any(isinstance(v, bool) or not isinstance(v, int) or not element <= v <= maximum or v % element for v in supplied):
+            raise SemanticError('per-link payload must fit the actual Simple buffer and datatype')
+        requested = {size, *context.slice_sizes}
+        for factor in inputs.request_config['sketch']['repair'].get('refinement_factors', ()):
+            requested.update(s // factor for s in (size, *context.slice_sizes) if s % (factor * element) == 0)
+        top = min(maximum, max(max(requested), 3 * element))
+        values = set(supplied)
+        for part in requested:
+            values.add(min(part, maximum))
+            if part % maximum:
+                values.add(part % maximum)
+        for d in (1, 4, 2, 8):
+            if len(values) >= 3 and supplied:
+                break
+            values.add(max(1, top // (d * element)) * element)
+            if len(values) >= 3:
+                break
+        if len(values) < 3:
+            values.update((element, element * 2, element * 3))
+        return tuple(sorted(values))
     if size is None or size > maximum:
         raise SemanticError('native calibration requires a resolved Simple-compatible application S')
     supplied = tuple(inputs.request_config['sketch']['calibration']['payload_sizes'])
@@ -231,6 +261,11 @@ def _mode(context, category, flows, size):
     # so a chain is bounded by chain_max_bytes (at least one step).
     chain = max(1, min(calibration.get('chain_steps', 1),
                        calibration.get('chain_max_bytes', size * calibration.get('chain_steps', 1)) // size))
+    if calibration.get('granularity') == 'per_link':
+        # Keep the pipelining depth and communicator fixed over the size
+        # ladder. Changing the chain at every size biases the fitted slope.
+        chain = min(chain, max(1, calibration['chain_max_bytes'] // simple_payload_capacity(
+            probe_buffsize(inputs), DATATYPE_BYTES[inputs.collective.datatype])))
     if chain != 1:
         identity['chain_steps'] = chain
     facts = {}
@@ -256,10 +291,40 @@ def _mode(context, category, flows, size):
         flow_resources=identity['flow_resources'], topology_facts=facts, chain_steps=chain)
 
 
-def plan_probes(context):
-    sizes, seen, modes = payload_sizes(context), set(), set()
+def planned_modes(context):
+    """The complete v5 domain, before class reduction and size expansion."""
     topology, inputs = context.topology, context.inputs
     kinds = ('send', 'rrc') if inputs.collective.reduction_op is not None else ('send',)
+    # First cover independent directions. A later shared/inter job failure cannot
+    # erase a completed link component. Scheduling may interleave disjoint GPUs.
+    for count in range(1, inputs.solver.max_channels + 1):
+        for key, edge in sorted(topology.links.items()):
+            maximum = min(edge.max_channels, *(topology.shared_resources[r].max_channels for r in edge.resource_ids), inputs.solver.max_channels)
+            if count <= maximum:
+                for kind in kinds:
+                    yield tuple(ProbeFlow(kind, key.src_rank, key.dst_rank, channel) for channel in range(count))
+    for rank in range(inputs.rank_count):
+        yield (ProbeFlow('copy', rank, rank),)
+        if 'rrc' in kinds:
+            yield (ProbeFlow('reduce', rank, rank),)
+    pairs = set()
+    for resource in topology.shared_resources.values():
+        pairs.update(tuple(sorted(pair)) for pair in combinations(resource.member_links, 2))
+    for first, second in sorted(pairs):
+        maximum = min(inputs.solver.max_channels, topology.links[first].max_channels, topology.links[second].max_channels,
+            *(topology.shared_resources[r].max_channels for edge in (first, second) for r in topology.links[edge].resource_ids))
+        for count in range(1, maximum + 1):
+            for kind in kinds:
+                yield tuple(ProbeFlow(kind, edge.src_rank, edge.dst_rank, channel)
+                            for edge in (first, second) for channel in range(count))
+    for mode in context.observed_modes:
+        if any(flow.kind not in {'send', 'rrc'} for flow in mode):
+            raise SemanticError('independent mixed local-memory/communication modes are not probed')
+        yield mode
+
+
+def plan_probes(context):
+    sizes, seen, modes = payload_sizes(context), set(), set()
     def emit(category, flows):
         if context.classes is not None:
             # Every member is recorded for publication; only the class
@@ -275,32 +340,8 @@ def plan_probes(context):
             if job.job_id not in seen:
                 seen.add(job.job_id)
                 yield job
-    # First cover independent directions. A later shared/inter job failure cannot
-    # erase a completed link component. Scheduling may interleave disjoint GPUs.
-    for count in range(1, inputs.solver.max_channels + 1):
-        for key, edge in sorted(topology.links.items()):
-            maximum = min(edge.max_channels, *(topology.shared_resources[r].max_channels for r in edge.resource_ids), inputs.solver.max_channels)
-            if count <= maximum:
-                for kind in kinds:
-                    yield from emit('link', tuple(ProbeFlow(kind, key.src_rank, key.dst_rank, channel) for channel in range(count)))
-    for rank in range(inputs.rank_count):
-        yield from emit('copy', (ProbeFlow('copy', rank, rank),))
-        if 'rrc' in kinds:
-            yield from emit('reduce', (ProbeFlow('reduce', rank, rank),))
-    pairs = set()
-    for resource in topology.shared_resources.values():
-        pairs.update(tuple(sorted(pair)) for pair in combinations(resource.member_links, 2))
-    for first, second in sorted(pairs):
-        maximum = min(inputs.solver.max_channels, topology.links[first].max_channels, topology.links[second].max_channels,
-            *(topology.shared_resources[r].max_channels for edge in (first, second) for r in topology.links[edge].resource_ids))
-        for count in range(1, maximum + 1):
-            for kind in kinds:
-                yield from emit('shared', tuple(ProbeFlow(kind, edge.src_rank, edge.dst_rank, channel)
-                                               for edge in (first, second) for channel in range(count)))
-    for mode in context.observed_modes:
-        if any(flow.kind not in {'send', 'rrc'} for flow in mode):
-            raise SemanticError('independent mixed local-memory/communication modes are not probed')
-        yield from emit('shared', mode)
+    for mode in planned_modes(context):
+        yield from emit(_category(mode), mode)
 
 
 def _driver(context, driver):

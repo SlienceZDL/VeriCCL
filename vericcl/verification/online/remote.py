@@ -24,6 +24,7 @@ import sys
 import time
 import uuid
 
+from vericcl.errors import SemanticError
 from vericcl.execution.budget import BudgetExhausted
 from vericcl.execution.context import DIRECTORIES, RunContext, StorageFailure
 from vericcl.execution.events import emit_event
@@ -200,6 +201,29 @@ def unbound_rankfile(mapping, is_local, cores_by_host):
     return ''.join(lines).encode()
 
 
+def rdma_inventory(root=Path('/sys/class/infiniband')):
+    """Read negotiated host links separately from fabric port attributes.
+
+    The values identify the measurement environment. Neither a PCIe transfer
+    rate nor the advertised fabric rate is a payload throughput observation.
+    """
+    result = {}
+    for device in sorted(root.glob('*')):
+        facts = {}
+        attrs = ['node_guid', 'fw_ver', 'board_id',
+                 'device/current_link_speed', 'device/current_link_width']
+        for port in sorted((device / 'ports').glob('*')):
+            attrs.extend('ports/%s/%s' % (port.name, name)
+                         for name in ('rate', 'state', 'link_layer'))
+        for name in attrs:
+            try:
+                facts[name] = (device / name).read_text().strip()
+            except OSError:
+                continue
+        result['rdma:' + device.name] = facts
+    return result
+
+
 def _machine_inventory(binary, environment):
     """Read identity facts only; absence confines later reuse to this task."""
     result = {'gpus': {}, 'network': {}, 'runtime_library': None, 'complete': False}
@@ -226,14 +250,7 @@ def _machine_inventory(binary, environment):
                 except OSError:
                     pass
             result['network'][interface.name] = facts
-        for interface in sorted(Path('/sys/class/infiniband').glob('*')):
-            facts = {}
-            for attribute in ('node_guid', 'fw_ver', 'board_id'):
-                try:
-                    facts[attribute] = (interface / attribute).read_text().strip()
-                except OSError:
-                    pass
-            result['network']['rdma:' + interface.name] = facts
+        result['network'].update(rdma_inventory())
         result['complete'] = bool(result['gpus'] and result['runtime_library'])
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         result['error'] = str(error)
@@ -690,6 +707,14 @@ class NativeProbeDriver:
         except (ValueError, IndexError) as error:
             raise ValueError('invalid remote helper result on ' + host) from error
 
+    def check_rdma(self, context, expected):
+        for host, facts in sorted(expected.items()):
+            context.lease.check()
+            observed = self._helper(context, host, ['rdma-inventory', '--root', str(self.project_root)],
+                                    min(20., context.lease.remaining_seconds()), 'rdma-inventory')
+            if facts != observed:
+                raise SemanticError('RDMA device or negotiated link changed on %s; recalibration required' % host)
+
     def _collect_evidence(self, context, hosts, root, deadline, label, destination):
         """Persist every host's receipt page before spending time on bulk logs."""
         collected, errors, pending = [], [], []
@@ -807,7 +832,7 @@ class NativeProbeDriver:
                     allowance = max(.2, (deadline - time.monotonic()) / max(1, 2 * len(prepared)))
                     if started and error:
                         ack = self._helper(context, host, ['cleanup', '--root', str(root), '--host', host,
-                                           '--timeout', str(max(.05, allowance / 2))], allowance, 'cleanup')
+                                           '--timeout', str(min(30., max(.05, allowance / 2)))], allowance, 'cleanup')
                         cleanup.append(ack)
                 except StorageFailure:
                     raise
@@ -994,7 +1019,7 @@ class NativeProbeDriver:
                     allowance = max(.2, (deadline - time.monotonic()) / max(1, 2 * len(prepared)))
                     if started and error:
                         cleanup.append(self._helper(context, host, ['cleanup', '--root', str(root), '--host', host,
-                                                    '--timeout', str(max(.05, allowance / 2))], allowance, 'cleanup'))
+                                                    '--timeout', str(min(30., max(.05, allowance / 2)))], allowance, 'cleanup'))
                 except StorageFailure:
                     raise
                 except Exception as failure:
@@ -1264,7 +1289,7 @@ class NativeProbeDriver:
 
 def main(argv=None):
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=('live-capture-inventory', 'stage-version', 'cancel-before-launch', 'stage', 'prepare-file', 'prepare', 'rank', 'cleanup', 'collect'))
+    parser.add_argument('action', choices=('rdma-inventory', 'live-capture-inventory', 'stage-version', 'cancel-before-launch', 'stage', 'prepare-file', 'prepare', 'rank', 'cleanup', 'collect'))
     parser.add_argument('--root', required=True)
     parser.add_argument('--host')
     parser.add_argument('--payload')
@@ -1276,7 +1301,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.action == 'rank':
         return _rank(args.root)
-    if args.action == 'live-capture-inventory':
+    if args.action == 'rdma-inventory':
+        result = rdma_inventory()
+    elif args.action == 'live-capture-inventory':
         result = _live_capture_inventory(args.root, _host(args.host), args.capture_id)
     elif args.action == 'stage-version':
         root = owned_home_path(args.root)

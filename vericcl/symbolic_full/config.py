@@ -19,6 +19,10 @@ class FullSymbolicSettings:
     max_related_operations: int = 48
     max_order_hints: int = 32
     max_plan_choices: int = 6
+    # Hotspot details (related schedules, dependency cones) are derived for at
+    # most this many located hotspots, taken in ranking order (score, bytes,
+    # id); None derives them for every located hotspot.
+    max_hotspot_candidates: int | None = None
 
     def __post_init__(self):
         for name in ('loop_iterations', 'fifo_slots', 'chunk_steps', 'max_related_operations', 'max_order_hints',
@@ -26,6 +30,9 @@ class FullSymbolicSettings:
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:
                 raise SemanticError('sketch.symbolic.%s must be a positive integer' % name)
+        value = self.max_hotspot_candidates
+        if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < 1):
+            raise SemanticError('sketch.symbolic.max_hotspot_candidates must be a positive integer')
 
 
 def settings(inputs) -> FullSymbolicSettings:

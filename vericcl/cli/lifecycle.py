@@ -67,8 +67,8 @@ def new_run(args):
     snapshots = {name + '.json': path for name, path in files.items()}
     if args.command == 'verify':
         snapshots.update({'schedule.xml': args.xml, 'sidecar.json': args.sidecar})
-        if args.model is not None:
-            snapshots['model.json'] = args.model
+    if model is not None:
+        snapshots['model.json'] = args.model
     if args.command == 'solve' and inputs.request_config['sketch'].get('size_bands'):
         # One standard solve per size band, then one MSCCL_XML_FILES bundle.
         from vericcl.bands import run_bands, size_bands
@@ -131,5 +131,7 @@ def resume_run(args):
         files = {name: context.write_json(prefix + '/' + name + '.json', value) for name, value in original_config.items()}
         inputs = load_request(files, purpose=purpose)
     context.resumed = True
-    return _execute(PrimaryRequest(inputs, purpose=purpose, tune=state.get('extra', {}).get('tune', False)),
+    pending = state.get('extra', {}).get('pending_model')
+    model = load_model(context.artifact(pending)) if pending else None
+    return _execute(PrimaryRequest(inputs, purpose=purpose, cost_model=model, tune=state.get('extra', {}).get('tune', False)),
                     context, restored=state, budgets=budgets)

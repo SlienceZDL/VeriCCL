@@ -147,6 +147,11 @@ def predict(executable: Executable, model: CostModel, *, exact=False, lease=None
     """
     if lease is not None:
         lease.check()
+    if executable.round_bytes is not None:
+        from .rounds import expand, project
+        physical, final = expand(executable, lease)
+        result = predict(physical, model, exact=exact, lease=lease, detail=detail)
+        return project(result, final)
     number = lru_cache(maxsize=None)(_exact_number) if exact else float
     as_float = _exact_float if exact else float
     if dict(executable.context) != dict(model.context):
@@ -185,6 +190,8 @@ def predict(executable: Executable, model: CostModel, *, exact=False, lease=None
         accelerated = native_predict(executable, model, operations, costs, unavailable, missing, lease,
                                      detail=detail)
         if accelerated is not None:
+            if accelerated.unmeasured_modes and accelerated.model_coverage == 'measured':
+                return replace(accelerated, model_coverage='partial')
             return accelerated
     releases = [(number(operations[key].not_before_us), key)
                 for key in pending if degrees[key] == 0]
@@ -228,6 +235,8 @@ def predict(executable: Executable, model: CostModel, *, exact=False, lease=None
         for group in _components([operations[key] for key in sorted(present)
                                   if operations[key].kind in {"send", "rrc"}]):
             profile = _profile(group, model)
+            if profile is None and len(group) > 1 and any(op.operation_id in ready for op in group):
+                unmeasured.add(tuple(sorted(op.flow_id for op in group)))
             if profile is not None:
                 for operation in group:
                     if operation.flow_id in profile.startup_us:
@@ -280,7 +289,7 @@ def predict(executable: Executable, model: CostModel, *, exact=False, lease=None
     output_ready = (None if set(executable.output_operations) & unavailable
                     else max((ends[key] for key in executable.output_operations), default=number(0)))
     coverage = ("unavailable" if unavailable else "not_required" if not sources_used
-                else "measured" if sources_used <= {"measured", "history"}
+                else "measured" if not unmeasured and sources_used <= {"measured", "history"}
                 else "partial" if sources_used & {"measured", "history"} else "initial")
     ratio = (int(t_pred.numerator), int(t_pred.denominator)) if exact and t_pred is not None else None
     if not detail:

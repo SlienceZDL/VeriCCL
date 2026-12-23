@@ -227,7 +227,9 @@ def build_executable(program, storage, context):
                 count * context.inputs.hyperparameters.slice_size_bytes,
                 tuple(sorted(local)), source_override='estimated'))
             outputs.append(identifier)
-    return Executable(tuple(operations), outputs, dict(context.model.context))
+    from vericcl.performance.rounds import attach_rounds
+    return attach_rounds(Executable(tuple(operations), outputs, dict(context.model.context)),
+                         program, context.inputs, context.model)
 
 
 REDUCING_KINDS = {CollectiveKind.ALL_REDUCE, CollectiveKind.REDUCE_SCATTER, CollectiveKind.REDUCE}

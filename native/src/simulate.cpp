@@ -214,7 +214,19 @@ class Simulator {
           if (op(key).communication()) communication.push_back(key);
         for (const auto& group : components(communication)) {
           int32_t profile = profile_for(group);
-          if (profile < 0) continue;
+          if (profile < 0) {
+            // Startup and steady-state groups may differ. Preserve transient
+            // launch groups for calibration, even if their members stagger.
+            if (group.size() > 1 && std::any_of(group.begin(), group.end(), [&](int32_t k) {
+                  return std::binary_search(ready.begin(), ready.end(), k);
+                })) {
+              std::vector<int32_t> mode;
+              for (int32_t k : group) mode.push_back(op(k).flow);
+              std::sort(mode.begin(), mode.end());
+              unmeasured_.insert(mode);
+            }
+            continue;
+          }
           for (int32_t key : group)
             if (in_.profiles[profile].startup.count(op(key).flow)) launch_profile[key] = profile;
         }
