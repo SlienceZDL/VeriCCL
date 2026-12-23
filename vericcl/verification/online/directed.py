@@ -264,7 +264,7 @@ def run_directed(context, model, *, initial=None, driver=None, jobs=None):
         raise SemanticError('per-link calibration must not use representative measurements')
     run = context.run_context
     policy = FitPolicy(context.inputs.request_config['sketch']['calibration']['max_relative_fit_error'],
-                       lease=context.lease)
+                       lease=context.lease, confirm_local_points=True)
     original = initial or model
     hosts = dict(model.metadata.get('rdma_hosts', {}))
     observations, confirmations, issues, records = [], [], [], []

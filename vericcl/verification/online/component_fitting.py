@@ -15,6 +15,7 @@ class FitPolicy:
     max_relative_fit_error: float
     minimum_payloads: int = 3
     lease: object = None
+    confirm_local_points: bool = False
 
     def __post_init__(self):
         if isinstance(self.max_relative_fit_error, bool) or not isinstance(self.max_relative_fit_error, (float, int)) or not math.isfinite(self.max_relative_fit_error) or self.max_relative_fit_error < 0:
@@ -132,6 +133,27 @@ def fit_components(observations, policy, *, confirmations=()):
             fit = fit_curve(points, policy.max_relative_fit_error, confirmation=confirmation, minimum_sizes=policy.minimum_payloads, lease=policy.lease)
             records.append({'identity': identity, 'flow_id': flow.flow_id, 'fit_status': fit.status,
                             'diagnostics': fit.diagnostics, 'proposed_segments': [asdict(v) for v in fit.proposed_segments]})
+            if (policy.confirm_local_points and len(job.flows) == 1 and flow.kind in {'copy', 'reduce'}
+                    and fit.status in {'poor_fit', 'unidentifiable'} and len(points) >= policy.minimum_payloads):
+                # Local work never shares a link rate. A replicated duration
+                # identifies its total time at that exact size even if a
+                # smooth startup/slope decomposition is not identifiable.
+                # Never use this rule for communication or interpolate gaps.
+                from vericcl.performance.model import ServiceCost
+                replica = dict(confirmation)
+                errors = {s: abs(replica[s] - y) / min(replica[s], y)
+                          for s, y in points if s in replica}
+                if len(errors) != len(points) or max(errors.values()) > policy.max_relative_fit_error:
+                    issues.append(dict(identity=identity, flow_id=flow.flow_id, reason='local_points_unconfirmed',
+                                       confirmation_payloads=ordered, requires_new_measurement_ids=True))
+                    continue
+                fits[flow.flow_id] = tuple(
+                    ServiceCost(0., (y + replica[s]) / (2 * s), 'measured', s, s,
+                                min(group[s][1].provenance['measured_at'] for group in (sizes, confirmed[identity])))
+                    for s, y in points)
+                records.append(dict(identity=identity, flow_id=flow.flow_id, fit_status='confirmed_local_points',
+                                    sizes=ordered, relative_differences=[errors[s] for s in ordered]))
+                continue
             if fit.status != 'qualified':
                 followup = {'confirmation_payloads': ordered, 'requires_new_measurement_ids': True} if fit.status == 'needs_confirmation' else {}
                 if fit.status in {'unidentifiable', 'poor_fit', 'insufficient_sizes'}:

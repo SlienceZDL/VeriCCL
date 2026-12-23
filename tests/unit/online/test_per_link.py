@@ -220,3 +220,38 @@ def test_bounded_prioritizes_shared_resource_without_projecting_or_dropping_size
     assert {j.payload_bytes for j in jobs} == set(payload_sizes(ctx))
     all_jobs = directed_jobs(context(tmp_path), modes)
     assert {j.flows for j in all_jobs if len(j.flows) > 1} == set(modes)
+
+
+@pytest.mark.parametrize('kind', ['copy', 'reduce'])
+def test_nonlinear_local_cost_only_applies_to_independently_confirmed_sizes(tmp_path, kind):
+    ctx = context(tmp_path, mode_limit=0)
+    original = initial_cost_model(ctx.inputs)
+    jobs = [job for job in directed_jobs(ctx) if job.flows[0].flow_id == kind + ':0']
+    sizes = sorted(j.payload_bytes for j in jobs)
+    assert len(sizes) == 3
+
+    class Nonlinear(Fixture):
+        def __init__(self, drift=False):
+            self.seen = set()
+            self.drift = drift
+
+        def execute(self, job, context):
+            factor = 4 if job.payload_bytes == sizes[1] else 1
+            if self.drift and job.payload_bytes in self.seen:
+                factor *= 1.1
+            self.seen.add(job.payload_bytes)
+            result = mathematical_native_contract(job, factor=factor)
+            result.provenance['measurement_id'] = job.execution_id
+            return result
+
+    key = kind + ':0'
+    good = run_directed(ctx, original, driver=Nonlinear(), jobs=jobs)
+    assert len(good.confirmations) == 3 and not good.issues
+    for s in sizes:
+        piece = good.model.service_for(key, s)
+        assert piece.source == 'measured' and piece.min_bytes == piece.max_bytes == s
+        assert piece.alpha_us + s * piece.beta_us_per_byte == pytest.approx(
+            (4 if s == sizes[1] else 1) * (2 + .01 * s))
+    assert good.model.service_for(key, sizes[0] + 1) == original.service_for(key, sizes[0] + 1)
+    bad = run_directed(ctx, original, driver=Nonlinear(drift=True), jobs=jobs)
+    assert bad.issues and bad.model.service_for(key, sizes[1]) == original.service_for(key, sizes[1])
