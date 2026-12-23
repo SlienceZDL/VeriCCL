@@ -290,3 +290,22 @@ def test_threadblock_order_hint_runs_ready_data_first(tmp_path):
     pairs = {record.orders[0] for record, _ in hints}
     assert ('op-1-1-1', 'op-1-1-0') in pairs, pairs
     assert all(gain > 0 for _, gain in hints)
+
+
+def test_cached_bdd_uses_the_current_stage_lease(full_fixture):
+    from vericcl.execution.budget import BudgetExhausted, StandaloneLease
+    from vericcl.symbolic_full.cache import execution_for
+    bundle, context = full_fixture
+    inputs = context.lowering.inputs
+    previous = StandaloneLease.after(30.)
+    initial = execution_for(bundle, inputs, lease=previous)
+    previous.cancel()
+    active = StandaloneLease.after(30.)
+    analysis = execution_for(bundle, inputs, lease=active)
+    assert analysis.space is initial.space
+    assert initial.lease is previous and analysis.lease is active
+    analysis.lease.check()
+    with pytest.raises(BudgetExhausted):
+        initial.lease.check()
+    with pytest.raises(BudgetExhausted):
+        execution_for(bundle, inputs, lease=previous)
