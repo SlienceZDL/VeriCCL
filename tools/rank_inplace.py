@@ -13,6 +13,39 @@ import re
 from statistics import median
 
 
+def _check_rank_evidence(lines, config, required, xml, buffer, path):
+    """Join INFO lines by host and PID, not by counts or per-node device IDs."""
+    mapping = {r['rank']: (r['host'], r['device']) for r in config['runtime']['rank_map']}
+    ranks = len(mapping)
+    records = {}
+    initialized = {}
+    hosts = {}
+    for line in lines:
+        match = re.fullmatch(r'(\S+):([0-9]+):[0-9]+ \[[0-9]+\] NCCL INFO (.+)', line)
+        if not match:
+            continue
+        host, pid, message = match.groups()
+        records.setdefault((host, pid), []).append(message)
+        init = re.fullmatch(r'comm \S+ rank ([0-9]+) nranks ([0-9]+) cudaDev ([0-9]+) .* - Init COMPLETE', message)
+        if init:
+            rank, total, device = map(int, init.groups())
+            if (total != ranks or rank not in mapping or rank in initialized
+                    or device != mapping[rank][1] or (host, pid) in initialized.values()
+                    or hosts.setdefault(mapping[rank][0], host) != host):
+                raise ValueError(f'{path}: inconsistent communicator or device placement')
+            initialized[rank] = host, pid
+    if set(initialized) != set(mapping) or len(hosts) != len(set(hosts.values())):
+        raise ValueError(f'{path}: missing initialization or ambiguous host placement')
+    for rank, key in initialized.items():
+        messages = records[key]
+        evidence = required + ['Connected 1 MSCCL algorithms',
+                               f'NCCL_BUFFSIZE set by environment to {buffer}.']
+        name = 'MSCCL_XML_FILES set by environment to ' + xml
+        if (any(messages.count(item) != 1 for item in evidence)
+                or messages.count(name) + messages.count(name + '.') != 1):
+            raise ValueError(f'{path}: missing or duplicate evidence for rank {rank}')
+
+
 def read_log(path, ranks, size, buffer, repeats, *, config=None, settings=None):
     lines = path.read_text().splitlines()
     if not lines or not re.fullmatch(r'[0-9a-f]{64}  .+', lines[0]):
@@ -41,12 +74,18 @@ def read_log(path, ranks, size, buffer, repeats, *, config=None, settings=None):
         for suffix in required:
             if sum(line.endswith(suffix) for line in lines) != ranks:
                 raise ValueError(f'{path}: missing or inconsistent runtime evidence for {suffix}')
+        if ranks > 1:
+            _check_rank_evidence(lines, config, required, xml, buffer, path)
         headers = [s for s in lines if s.startswith('# nThread ')]
         versions = {s for s in lines if s.startswith('NCCL version ')}
         if len(headers) != 1 or not re.search(r'validation:\s*[1-9]', headers[0]) or len(versions) != 1:
             raise ValueError(f'{path}: require one validated nccl-tests configuration and NCCL version')
         if settings is not None:
-            settings.add((headers[0], next(iter(versions))))
+            algorithms = {s.split('NCCL_ALGO set by environment to ', 1)[1] for s in lines
+                          if 'NCCL_ALGO set by environment to ' in s}
+            if len(algorithms) > 1:
+                raise ValueError(f'{path}: inconsistent NCCL_ALGO')
+            settings.add((headers[0], next(iter(versions)), next(iter(algorithms), None)))
     samples = []
     for line in lines:
         cols = line.split()
@@ -132,7 +171,7 @@ def audit(run, logs, repeats):
         raise ValueError('expected one complete benchmark per distinct validated XML')
     if len(settings) != 1:
         raise ValueError('mixed nccl-tests configurations or NCCL versions')
-    header, version = next(iter(settings))
+    header, version, algorithm = next(iter(settings))
     rows = []
     for sha, e in ranked.items():
         times, rates = zip(*records[sha])
@@ -140,7 +179,7 @@ def audit(run, logs, repeats):
                          predicted_us=e['time_us'], unmeasured_modes=e['unmeasured_modes'],
                          time_us=median(times), algbw=median(rates), samples=records[sha]))
     return dict(operator=operator, ranks=ranks, size_bytes=size, buffsize=buffer,
-                model=rankings[0]['model_version'], benchmark=header, runtime=version,
+                model=rankings[0]['model_version'], benchmark=header, runtime=version, algorithm=algorithm,
                 summary=metrics(rows), rows=rows)
 
 
