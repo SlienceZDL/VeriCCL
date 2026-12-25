@@ -797,13 +797,16 @@ class PrimaryWorkflow:
         # synthesis), then new structures, then complete resyntheses at other S.
         size = self.best_inputs.hyperparameters.slice_size_bytes
         element = self.original.size_accounting['element_bytes']
+        from vericcl.verification.online.probe_jobs import fixed_step_grid
+        cfg = self.original.request_config['sketch']['calibration']
+        grid = fixed_step_grid(self.original) if cfg['enabled'] else ()
+        floor = max(element, grid[0]) if grid else element
         for factor in self.original.request_config['sketch']['repair'].get('refinement_factors', (2, 4, 8)):
-            if size and size % (factor * element) == 0:
+            if size and size // factor >= floor and size % (factor * element) == 0:
                 yield ResynthesisRequest('refinement', 'pipeline the incumbent routes in finer slices', size // factor)
         yield ResynthesisRequest('structure', reason='finite strategy generation exhausted; expand initial structures')
         size = self.original.hyperparameters.total_size_bytes
-        element = self.original.size_accounting['element_bytes']
-        maximum = min(size // element, 32768)
+        maximum = min(size // floor, 32768)
         for count in range(maximum, 0, -1):
             if size % count == 0:
                 candidate = size // count

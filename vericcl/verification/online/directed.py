@@ -10,7 +10,7 @@ from vericcl.errors import SemanticError
 from vericcl.verification.search_coverage import digest
 from .component_fitting import FitPolicy, fit_components, _service_key
 from .model_publication import model_json, persist_model, profile_key, publish_model, resource_envelopes
-from .probe_jobs import ProbeFlow, execute_jobs, mode_jobs, payload_sizes, _mode
+from .probe_jobs import ProbeFlow, execute_jobs, fixed_step_grid, mode_jobs, payload_sizes, _mode
 
 
 def acquisition_settings(inputs):
@@ -254,12 +254,18 @@ def _followup_jobs(context, primary, updates, *, confirmation):
     lookup = {_identity(j, r): j for j, r in primary if r.status == 'completed'
               and r.provenance.get('runtime_identity')}
     requested = defaultdict(set)
+    fixed = fixed_step_grid(context.inputs)
     for issue in updates.issues:
         key = issue.get('identity')
         if key not in lookup or key not in sizes:
             continue
         if confirmation:
             requested[key].update(issue.get('confirmation_payloads', ()))
+            continue
+        if fixed:
+            # No bisection or below-floor measurements for the fixed grid.
+            # Only retry missing anchors. Confirmation uses fresh native IDs.
+            requested[key].update(set(fixed) - sizes[key])
             continue
         if issue.get('reason') in {'poor_fit', 'unidentifiable'}:
             # Three points per segment plus room to place a split.

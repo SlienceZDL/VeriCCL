@@ -71,6 +71,14 @@ def initial_parameter_domain(inputs, runtime=None, *, fixed_slice_bytes=None, le
     available = min(config['sketch']['solver']['max_channels'], limits.max_channels)
     if fixed_slice_bytes is not None:
         requested = fixed_slice_bytes
+    auto_floor = element
+    if requested is None and operator in {'allgather', 'allreduce'} and config['sketch']['calibration']['enabled']:
+        from vericcl.verification.online.probe_jobs import fixed_step_grid
+        grid = fixed_step_grid(inputs)
+        if grid:
+            # A short input may use fewer slices than channels. This is a
+            # preference for automatic selection, not a capacity proof.
+            auto_floor = grid[0]
     if requested is not None and (isinstance(requested, bool) or not isinstance(requested, int) or requested < 1
                                   or size % requested or requested % element
                                   or (operator in {'alltoall', 'reduce_scatter'} and (size // requested) % ranks)):
@@ -170,10 +178,11 @@ def initial_parameter_domain(inputs, runtime=None, *, fixed_slice_bytes=None, le
             # least one chunk per rank (few large chunks: fewer steps, fewer
             # dependencies, size-independent XML). Buffer index bounds limit
             # this scan to at most 32768 integers. No power-of-two restriction.
-            chosen = next((size // n for n in range(max(1, channels), maximum_n + 1)
+            auto_n = min(maximum_n, max(1, size // auto_floor))
+            chosen = next((size // n for n in range(max(1, channels), auto_n + 1)
                            if size % n == 0 and allowed(size // n)), None)
             if chosen is None:
-                chosen = next((size // n for n in range(min(maximum_n, max(1, channels)), 0, -1)
+                chosen = next((size // n for n in range(min(auto_n, max(1, channels)), 0, -1)
                                if size % n == 0 and allowed(size // n)), None)
         if chosen is None:
             exclusions.append(ParameterExclusion(channels, 'no_divisible_slice', 'no S satisfies the necessary bounds and exact partition arithmetic'))

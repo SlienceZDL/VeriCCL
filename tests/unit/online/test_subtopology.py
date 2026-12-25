@@ -23,6 +23,7 @@ def make(tmp_path, ids, *, op='allreduce', change=None):
     docs = request_documents(op, len(ids))
     docs['runtime']['rank_map'] = [dict(rank=i, host='worker-' + str(h), device=0) for i, h in enumerate(ids)]
     cfg = docs['sketch']
+    cfg['hyperparameters'].update(total_size_bytes=4 << 20, slice_size_bytes=512 << 10)
     cfg['solver'].update(max_channels=4)
     cfg['calibration'].update(enabled=True, granularity='per_link', mode_limit=8,
                               job_timeout_s=60, max_relative_fit_error=.15, chain_steps=4)
@@ -90,11 +91,11 @@ def test_noncontiguous_induced_graph_and_full_signatures(tmp_path):
     assert small.metadata['subtopology_v1']['ranks'] == {'1': 0, '3': 1}
     assert set(small.metadata['rdma_hosts']) == {'worker-1', 'worker-3'}
     assert 'round_contention_v1' not in small.metadata
-    assert small.service_for('rrc:0:1', 1024).source == 'history'
-    assert small.service_for('reduce:1', 1024).alpha_us == pytest.approx(8)
-    assert small.service_for('link:1:0', 1024).alpha_us == pytest.approx(8)
-    assert small.service_for('link:0:1', 1024).alpha_us == pytest.approx(4)
-    assert small.service_for('copy:0', 1024).measured_at == big.model.service_for('copy:1', 1024).measured_at
+    assert small.service_for('rrc:0:1', 131072).source == 'history'
+    assert small.service_for('reduce:1', 131072).alpha_us == pytest.approx(8)
+    assert small.service_for('link:1:0', 131072).alpha_us == pytest.approx(8)
+    assert small.service_for('link:0:1', 131072).alpha_us == pytest.approx(4)
+    assert small.service_for('copy:0', 131072).measured_at == big.model.service_for('copy:1', 131072).measured_at
     assert not list(directed_jobs(ctx, [vector(0, 1)], ensure_base=True, existing=small))
     vectors = [p for p in small.profiles if len(p.mode) > 1]
     assert len(vectors) == 1
@@ -129,8 +130,8 @@ def test_missing_or_expired_component_remeasured_without_sibling(tmp_path):
     assert {j.flows for j in jobs} == {(ProbeFlow('send', 0, 1),)}
     measured = run_directed(ctx, model, initial=initial_cost_model(ctx.inputs), driver=Fixture(), jobs=jobs)
     check_binding(measured.model, ctx.inputs)
-    assert measured.model.service_for('link:0:1', 1024).source == 'measured'
-    assert measured.model.service_for('link:1:0', 1024).source == 'history'
+    assert measured.model.service_for('link:0:1', 131072).source == 'measured'
+    assert measured.model.service_for('link:1:0', 131072).source == 'history'
     assert not list(directed_jobs(ctx, [], existing=measured.model, ensure_base=True))
     assert seed_subtopology(ctx, [donor, big], Fixture()).metadata['subtopology_v1']['parent'] == big.model.version
 
@@ -142,7 +143,7 @@ def test_do_not_infer_or_inherit_missing_coverage_or_changed_deployment(tmp_path
         make(tmp_path, (1, 3), change=lambda d: d['runtime']['environment'].update(NCCL_BUFFSIZE='8192')),
         make(tmp_path, (1, 3), change=lambda d: d['topology']['directed_links'][0].update(alpha_us=2)),
         make(tmp_path, (1, 3), change=lambda d: d['topology']['shared_resources'][0].update(capacity_bytes_per_us=50.)),
-        replace(make(tmp_path, (1, 3)), slice_sizes=(8388612,)),  # 4-byte tail below measured domain
+        make(tmp_path, (1, 3), change=lambda d: d['sketch']['calibration'].update(payload_sizes=[65536])),
     ):
         assert seed_subtopology(ctx, [big], Fixture()) is None
     ctx = make(tmp_path, (1, 3))
@@ -184,14 +185,16 @@ def test_solve_cli_snapshots_parent_but_keeps_nominal_request(tmp_path, monkeypa
     assert called == ['solve']
 
 
-def test_common_anchor_does_not_displace_edges_or_tails(tmp_path):
+def test_fixed_grid_never_tracks_off_grid_tails_or_changes_the_buffer(tmp_path):
     from vericcl.verification.online.probe_jobs import payload_sizes
     for buffer in (1048576, 2097152, 4194304, 16777216):
         def edit(d, buffer=buffer):
             d['runtime']['environment']['NCCL_BUFFSIZE'] = str(buffer)
         ctx = make(tmp_path, (1, 3), change=edit)
         sizes = payload_sizes(replace(ctx, slice_sizes=(buffer // 2 + 1236,)))
-        assert {min(2097152, buffer // 2), 1024, 1236, buffer // 2} <= set(sizes)
+        assert sizes == tuple(1 << i for i in range(17, (buffer // 2).bit_length()))
+        assert min(2097152, buffer // 2) in sizes
+        assert int(probe_environment(ctx.inputs)['NCCL_BUFFSIZE']) == buffer
         assert max(sizes) <= buffer // 2
 
 
@@ -222,7 +225,7 @@ def test_small_payload_drift_repeats_only_the_failed_anchors(tmp_path):
         failures = 0
         def execute(self, job, context):
             self.drift = 1
-            if job.flows == (ProbeFlow('send', 0, 1),) and job.payload_bytes < 1024:
+            if job.flows == (ProbeFlow('send', 0, 1),) and job.payload_bytes == 131072:
                 self.drift = 1.4
                 self.failures += 1
             return super().execute(job, context)
@@ -231,13 +234,39 @@ def test_small_payload_drift_repeats_only_the_failed_anchors(tmp_path):
     assert driver.failures == 2
 
 
-@pytest.mark.parametrize('op,first,buf', [('allgather', 2048, 4), ('allreduce', 8192, 16)])
-def test_physical_ladder_does_not_follow_application_size(tmp_path, op, first, buf):
+@pytest.mark.parametrize('op,buf', [('allgather', 4), ('allreduce', 16)])
+def test_physical_ladder_does_not_follow_application_size(tmp_path, op, buf):
     from vericcl.verification.online.probe_jobs import payload_sizes
-    expected = tuple(1 << i for i in range(first.bit_length() - 1, (buf << 19).bit_length()))
+    expected = tuple(1 << i for i in range(17, (buf << 19).bit_length()))
     for mib in (4, 16, 64, 256, 1024, 2048):
         def configure(d, mib=mib):
             d['runtime']['environment']['NCCL_BUFFSIZE'] = str(buf << 20)
             d['sketch']['hyperparameters'].update(total_size_bytes=mib << 20, slice_size_bytes=mib << 14)
         ctx = make(tmp_path, (1, 3), op=op, change=configure)
         assert payload_sizes(ctx) == expected
+
+
+def test_repeated_refinement_and_partition_search_stay_above_floor(tmp_path):
+    from types import SimpleNamespace
+    from vericcl.workflow_v5 import PrimaryWorkflow
+    for current in (131072, 262144, 524288):
+        inputs = make(tmp_path, (1, 3), change=lambda d: d['sketch']['hyperparameters'].update(
+            slice_size_bytes=current)).inputs
+        flow = SimpleNamespace(original=inputs, best_inputs=inputs)
+        requests = list(PrimaryWorkflow._expansion_requests(flow))
+        assert any(r.kind == 'structure' for r in requests)
+        assert all(r.slice_bytes >= 131072 for r in requests if r.kind != 'structure')
+        assert {r.slice_bytes for r in requests if r.kind == 'refinement'} == {
+            n for n in (131072, 262144) if n < current}
+
+
+@pytest.mark.parametrize("op", ["allgather", "allreduce"])
+def test_auto_partition_favors_fewer_chunks_for_small_inputs(tmp_path, op):
+    from vericcl.planner.parameters import initial_parameter_domain
+    for kib in (128, 256, 512):
+        def edit(d, kib=kib):
+            d["sketch"]["hyperparameters"].update(total_size_bytes=kib << 10, slice_size_bytes=None)
+        ctx = make(tmp_path, (1, 3), op=op, change=edit)
+        choices = initial_parameter_domain(ctx.inputs).candidates
+        assert choices and max(c.slice_count for c in choices) == kib // 128
+        assert all(c.slice_bytes >= 131072 for c in choices)
