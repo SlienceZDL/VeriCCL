@@ -38,6 +38,9 @@ def build_parser():
     verify.set_defaults(handler=new_run)
     calibrate = commands.add_parser('calibrate', help='run independent measurements and publish a cost model')
     _inputs(calibrate); calibrate.set_defaults(handler=new_run)
+    for command in (solve, verify, calibrate):
+        command.add_argument('--reuse-per-link', type=Path, nargs=2, metavar=('SOURCE_INPUT_DIR', 'SOURCE_MODEL'),
+                             help='revalidate a per-link model on these devices after nominal synthesis')
     from vericcl.cli.live import live_run
     live = commands.add_parser('live', help='Start resident native execution with updates at request boundaries')
     _inputs(live)

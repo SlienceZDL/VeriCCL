@@ -95,6 +95,27 @@ python -m vericcl verify "${base[@]}" "${shape[@]}" "${probe[@]}" \
 - 并发 profile 精确匹配流、channel、经过的资源及有效大小。对同一资源，只累加同一个合格向量中经过它的流速率，再对向量取峰值。这个值是实测支持的容量下界。没有匹配向量时按资源共享进行估计并标记部分覆盖。用 `resource_max_measured_flows` 检查并发证据，用 `nominal_only_resources` 检查完全没有实测支持的部分。只有单流数据时，对多流的外推可能明显偏低。
 - 多个任务在 MPI 会话中批量执行，同一 XML 复用 communicator，每 64 组完整大小序列批量合并模型。预算耗尽时保留已合格批次。遇到清理状态或 GPU 释放未确认时停止继续测量。复用只跳过已在适用范围内合格的物理成本。
 
+### 3.1 在相同设备或设备子集上复用逐链路模型
+
+`solve`、`verify` 和 `calibrate` 可以追加 `--reuse-per-link 来源输入目录 来源模型文件`。目标输入仍为原来的四个文件，须启用 `calibration.enabled=true` 和 `granularity=per_link`。来源目录包含生成该模型的 `topology.json`、`sketch.json`、`atom.json` 和 `runtime.json`。若源任务使用过命令行覆盖，应提供应用覆盖后的四份配置。来源模型可取一次成功运行的 `models/cost-*.json` 中与验收记录版本相同的模型文件。不要选差异或组件报告。
+
+以下示例使用已设定的 `SMALL`、`LARGE` 和 `MODEL` 路径。大、小任务只需能访问同一套物理设备中的相应子集。复核只在目标任务分配的 GPU 上运行。
+
+```bash
+.venv/bin/python -m vericcl solve --project-root "$PWD" --case subset --run-id try01 \
+  --topology "$SMALL/topology.json" --sketch "$SMALL/sketch.json" \
+  --atom "$SMALL/atom.json" --runtime "$SMALL/runtime.json" \
+  --reuse-per-link "$LARGE" "$MODEL"
+```
+
+`solve` 先按标称参数合成，再在在线校准入口处理来源模型。`verify --tune` 可使用同一参数进行带修复的验证。只读离线复验可直接使用已绑定目标拓扑的 `--model`，两个选项互斥。Python 调用方可向 `WorkflowServices(subtopology_sources=...)` 传入按优先级排列的 `SubtopologySource(inputs, model)` 序列，优先选择完整覆盖目标单流的来源。每次只选一个来源。
+
+- 以主机和设备号定位，核对诱导有向图、物理路径、局部参数和共享资源成员。完整保留各探针的相对 rank 顺序、方向、原语和 channel。4×8 中的 rank 16–31 可变成 2×8 的 0–15。涉及 rank 0–15 的原四机并发向量整组排除。
+- 逐链路代价的自变量是一次传输的实际字节数。总消息量决定分块、尾段和轮数。未指定 `sketch.calibration.payload_sizes` 时，默认从 AG 2 KiB 或 AR 8 KiB 按二次幂测至不超过 `min(8 MiB, Simple 单步容量)` 的最大二次幂。也可以显式约定测点。两种情况均加入 `min(2 MiB, Simple 单步容量)`。若有其他真实传输大小，仍按实际需要加入。不同缓冲、数据类型、归约、采样设置和运行环境分别测量。
+- 默认逐段检查 24 小时有效期，始终按原始时间计。目标原生探针检查 GPU UUID、PCI 地址、网络、运行库、驱动和探针身份。核对每条跨机 send 的大块服务时间、每种原语的代表点及每个有向主机对的短 send。相对偏差超过拟合门槛时单独复测一次。身份不符或偏差持续时退回完整校准。清理或 GPU 释放证据不足时终止。
+- 只导入完整覆盖目标尺寸序列的服务或完整向量。单点保持单点，禁止跨缺口外推。保留测量时间，来源标记为 `history`，原始签名须可用当前设备复算。按新编号生成适用性签名、流与资源成员和模型版本。只用保留向量重建共享资源容量。整轮残差、轨迹、调优结果和 XML 由目标任务独立生成。
+- `reports/subtopology.json` 记录来源、命中、重映射和抽测。`reports/per-link-*.json` 记录此次实际新测项。检查 `models/<版本>.json` 的 `metadata.subtopology_v1` 和 `nominal_only_resources`。即使单流全部覆盖，候选仍可能出现需要新测的并发模式。
+
 ## 4. V100 实测和回归
 
 ### 4.1 计分与复核

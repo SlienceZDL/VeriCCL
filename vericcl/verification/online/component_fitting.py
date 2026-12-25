@@ -67,11 +67,16 @@ def _qualification(job, result):
 
 
 def _identity(job, result):
+    return component_signature(job, result.provenance['runtime_identity'])
+
+
+def component_signature(job, runtime):
+    """Identity of a physical experiment, independent of payload size."""
     return digest({'mode': [f.flow_id for f in job.flows], 'resources': job.resources,
                    'flow_resources': job.flow_resources, 'rank_map': job.rank_map,
                    'topology_facts': job.topology_facts,
                    'datatype': job.datatype, 'reduction_op': job.reduction_op,
-                   'runtime': result.provenance['runtime_identity']})
+                   'runtime': runtime})
 
 
 def _service_key(flow):

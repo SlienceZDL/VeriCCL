@@ -137,6 +137,7 @@ def mode_jobs(context, modes):
 
 
 MAX_BUFFSIZE = 2**31 - 1
+COMMON_STEP_BYTES = 2 * 1024 * 1024
 
 
 def probe_buffsize(inputs):
@@ -185,19 +186,28 @@ def payload_sizes(context):
         for factor in inputs.request_config['sketch']['repair'].get('refinement_factors', ()):
             requested.update(s // factor for s in (size, *context.slice_sizes) if s % (factor * element) == 0)
         top = min(maximum, max(max(requested), 3 * element))
+        # Use a common single-step domain for all message sizes. The default
+        # lower bounds cover 4 MiB divided by 32 AG ranks or 8 AR shards,
+        # 16 tiles and refinement by four. Explicit probe grids take priority.
+        first = 2048 if inputs.request_config['sketch']['collective']['operator'] == 'allgather' else 8192
         values = set(supplied)
+        if not supplied:
+            ceiling = min(maximum, 8 * 1024 * 1024)
+            values.update(1 << i for i in range(first.bit_length() - 1, ceiling.bit_length()))
         for part in requested:
             values.add(min(part, maximum))
             if part % maximum:
                 values.add(part % maximum)
         for d in (1, 4, 2, 8):
-            if len(values) >= 3 and supplied:
-                break
-            values.add(max(1, top // (d * element)) * element)
             if len(values) >= 3:
                 break
+            values.add(max(1, top // (d * element)) * element)
         if len(values) < 3:
             values.update((element, element * 2, element * 3))
+        # Add this *after* the ordinary ladder so no small anchor, refinement,
+        # tail or larger AR piece is displaced. Never change NCCL_BUFFSIZE to
+        # simulate a single step that this particular deployment cannot run.
+        values.add(min(COMMON_STEP_BYTES, maximum))
         return tuple(sorted(values))
     if size is None or size > maximum:
         raise SemanticError('native calibration requires a resolved Simple-compatible application S')

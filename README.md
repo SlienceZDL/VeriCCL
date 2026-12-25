@@ -5,6 +5,8 @@ VeriCCL synthesizes, verifies, and tunes AllGather and AllReduce schedules. It u
 The [per-link calibration and V100 guide](docs/per-link-v100.md) (中文) covers
 directed measurements, Simple buffer rounds, multi-channel schedules, model
 reuse with `solve --model`, and independent in-place bandwidth comparisons.
+Use [`--reuse-per-link SOURCE_INPUT_DIR SOURCE_MODEL`](docs/per-link-v100.md#31-在相同设备或设备子集上复用逐链路模型)
+to revalidate measured components on the same devices or a smaller allocation.
 The [two-node calibration study](docs/v100-rounds/README.md) (中文) examines
 underprediction across 21 schedules and shows how to use one- and three-round
 measurements to predict two-round execution.

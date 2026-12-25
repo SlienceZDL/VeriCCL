@@ -50,6 +50,8 @@ class PrimaryRequest:
 class WorkflowServices:
     probe_driver: object = None
     native_driver: object = None
+    # Optional iterable of SubtopologySource. Consumed only after nominal synthesis.
+    subtopology_sources: object = None
 
 
 @dataclass(frozen=True)
@@ -325,6 +327,15 @@ class PrimaryWorkflow:
             jobs = None
             if directed:
                 from vericcl.verification.online.directed import directed_jobs
+                sources = getattr(self.services, 'subtopology_sources', None)
+                if ensure_base and not self.calibrated and sources is not None:
+                    from vericcl.verification.online.subtopology import seed_subtopology
+                    projected = seed_subtopology(probes, sources, self.services.probe_driver)
+                    if projected is not None:
+                        self.model = projected
+                        self.calibrated = True
+                        self.deployment_checked = False
+                        self._check_deployment(probe_inputs, lease)
                 jobs = directed_jobs(probes, only_modes, existing=self.model if self.calibrated else None,
                                      ensure_base=ensure_base)
             elif only_modes is not None:
@@ -1022,7 +1033,7 @@ class PrimaryWorkflow:
                     raise SemanticError('calibration has no feasible integer partition')
                 if self.original.request_config['sketch']['calibration'].get('granularity') == 'per_link':
                     self.calibration(resolve_parameters(self.original, max(choices, key=lambda c: c.slice_bytes)),
-                                     slice_sizes=tuple(sorted({c.slice_bytes for c in choices})))
+                                     slice_sizes=tuple(sorted({c.slice_bytes for c in choices})), ensure_base=True)
                 else:
                     self.calibration(resolve_parameters(self.original, choices[0]))
                 self.phase = 'finished'; self.checkpoint()

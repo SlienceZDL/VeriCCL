@@ -1,5 +1,6 @@
 """CLI orchestration; application work starts after snapshots and input validation."""
 from datetime import datetime, timezone
+from functools import partial
 import hashlib
 import json
 from pathlib import Path
@@ -69,6 +70,23 @@ def new_run(args):
         snapshots.update({'schedule.xml': args.xml, 'sidecar.json': args.sidecar})
     if model is not None:
         snapshots['model.json'] = args.model
+    execute = _execute
+    if getattr(args, 'reuse_per_link', None):
+        from vericcl.verification.online.directed import check_binding
+        from vericcl.verification.online.subtopology import SubtopologySource
+        from vericcl.workflow_v5 import WorkflowServices
+        cfg = inputs.request_config['sketch']['calibration']
+        if model is not None or not cfg['enabled'] or cfg.get('granularity') != 'per_link':
+            raise InputValidationError('--reuse-per-link requires online per_link calibration and excludes --model')
+        folder, path = args.reuse_per_link
+        parent_files = {name: folder / (name + '.json') for name in files}
+        parent = load_request(parent_files, purpose='calibrate')
+        saved = load_model(path)
+        check_binding(saved, parent)
+        snapshots.update({'source-' + name + '.json': p for name, p in parent_files.items()})
+        snapshots['source-model.json'] = path
+        source = SubtopologySource(parent, saved, label=path.name)
+        execute = partial(_execute, services=WorkflowServices(subtopology_sources=(source,)))
     if args.command == 'solve' and inputs.request_config['sketch'].get('size_bands'):
         # One standard solve per size band, then one MSCCL_XML_FILES bundle.
         from vericcl.bands import run_bands, size_bands
@@ -86,12 +104,12 @@ def new_run(args):
 
         def load(band_files, band_overrides):
             return load_request(band_files, band_overrides, override_input=True, purpose='solve')
-        return run_bands(args, files, overrides, inputs, execute=_execute, create_context=create, load=load)
+        return run_bands(args, files, overrides, inputs, execute=execute, create_context=create, load=load)
     context = RunContext.create(args.project_root, args.case, run_id, input_files=snapshots,
                                 environment=dict(inputs.request_config['runtime']['environment']))
     context.write_json('invocation.json', {'argv': getattr(args, 'invocation_argv', []),
         'cwd': str(Path.cwd().resolve()), 'command': args.command})
-    return _execute(PrimaryRequest(inputs, purpose=args.command, xml_text=xml, sidecar=sidecar,
+    return execute(PrimaryRequest(inputs, purpose=args.command, xml_text=xml, sidecar=sidecar,
                                    tune=getattr(args, 'tune', False), cost_model=model), context)
 
 

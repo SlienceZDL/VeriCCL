@@ -9,12 +9,11 @@ from vericcl.execution.budget import BudgetExhausted
 from vericcl.errors import SemanticError
 from vericcl.verification.search_coverage import digest
 from .component_fitting import FitPolicy, fit_components, _service_key
-from .model_publication import model_json, persist_model, publish_model, resource_envelopes
+from .model_publication import model_json, persist_model, profile_key, publish_model, resource_envelopes
 from .probe_jobs import ProbeFlow, execute_jobs, mode_jobs, payload_sizes, _mode
 
 
-def binding(inputs):
-    """Bind explicitly imported evidence to the declared hardware and software."""
+def acquisition_settings(inputs):
     from vericcl.workflow_state import plain
     cfg = inputs.request_config
     runtime = cfg['runtime']
@@ -24,10 +23,33 @@ def binding(inputs):
     acquisition = {k: policy.get(k) for k in (
         'chain_steps', 'chain_max_bytes', 'warmup_iterations', 'timed_iterations',
         'launches', 'max_relative_fit_error', 'max_cv')}
-    return digest(plain(dict(topology=cfg['topology'], acquisition=acquisition, rank_map=runtime['rank_map'],
-                             environment=runtime['environment'], paths=runtime.get('paths', {}),
-                             protocol=runtime['protocol'], datatype=inputs.collective.datatype,
-                             reduction=inputs.collective.reduction_op)))
+    return plain(dict(acquisition=acquisition, environment=runtime['environment'], paths=runtime.get('paths', {}),
+                      protocol=runtime['protocol'], datatype=inputs.collective.datatype,
+                      reduction=inputs.collective.reduction_op))
+
+
+def binding(inputs):
+    """Bind explicitly imported evidence to the declared hardware and software."""
+    from vericcl.workflow_state import plain
+    cfg = inputs.request_config
+    return digest(dict(acquisition_settings(inputs), topology=plain(cfg['topology']),
+                       rank_map=plain(cfg['runtime']['rank_map'])))
+
+
+def qualified_component(model, key, value):
+    """Only freshly revalidated, explicitly projected history may skip a probe."""
+    if value is None or not getattr(value, 'qualified', True):
+        return False
+    if value.source == 'measured':
+        return True
+    if value.source != 'history':
+        return False
+    signature = model.metadata.get('subtopology_v1', {}).get('components', {}).get(key)
+    return bool(signature and signature == model.metadata.get('calibration_signatures', {}).get(key))
+
+
+def qualified_profile(model, profile):
+    return qualified_component(model, profile_key(profile), profile)
 
 
 def sealed_version(model):
@@ -188,13 +210,15 @@ def directed_jobs(context, modes=None, *, existing=None, ensure_base=False):
         # A deployment-bound curve only covers its measured payload domain.
         coverage = defaultdict(set)
         for p in existing.profiles:
-            if p.source == 'measured':
+            if qualified_profile(existing, p):
                 coverage[p.mode].update(s for s in sizes if p.min_bytes <= s
                                         and (p.max_bytes is None or s <= p.max_bytes))
         known = {mode for mode, points in coverage.items() if len(points) == len(sizes)}
         extras = {m for m in extras if tuple(sorted(f.flow_id for f in m)) not in known}
-        probes = [m for m in probes if not all((c := existing.service_for(_service_key(m[0]), s))
-                  and c.qualified and c.source == 'measured' for s in sizes)]
+        def covered(key):
+            return all(qualified_component(existing, 'service:' + key, existing.service_for(key, s))
+                       for s in sizes)
+        probes = [m for m in probes if not covered(_service_key(m[0]))]
     # Keep only modes, never all (mode, size, path evidence) products in
     # memory. Emit all base services first, even for an interrupted full scan.
     if full and (existing is None or ensure_base):
@@ -363,8 +387,8 @@ def run_directed(context, model, *, initial=None, driver=None, jobs=None):
         status = 'cleanup_unconfirmed'
         issues.append(dict(reason=status))
     # One valid subrange must never qualify an entire ladder.
-    gaps = {k: sorted(s for s in sizes if not (
-        (c := current.service_for(k, s)) and c.source == 'measured' and c.qualified))
+    gaps = {k: sorted(s for s in sizes if not
+        qualified_component(current, 'service:' + k, current.service_for(k, s)))
         for k, sizes in expected.items()}
     covered = sorted(k for k, v in gaps.items() if not v)
     missing = sorted(set(expected) - set(covered))
@@ -373,7 +397,7 @@ def run_directed(context, model, *, initial=None, driver=None, jobs=None):
                            missing_bytes={k: gaps[k] for k in missing}))
     profiles = defaultdict(list)
     for p in current.profiles:
-        if p.source == 'measured':
+        if qualified_profile(current, p):
             profiles[p.mode].append(p)
     incomplete = sorted(m for m, sizes in requested_modes.items() if any(
         not any(p.min_bytes <= s and (p.max_bytes is None or s <= p.max_bytes)

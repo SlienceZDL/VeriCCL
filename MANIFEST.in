@@ -412,6 +412,7 @@ include tests/unit/online/test_round_calibration.py
 include tests/unit/online/test_runner.py
 include tests/unit/online/test_runtime_patch.py
 include tests/unit/online/test_statistics.py
+include tests/unit/online/test_subtopology.py
 include tests/unit/online/test_trace_analysis.py
 include tests/unit/online/test_trace_causality.py
 include tests/unit/online/test_trace_format.py
@@ -879,6 +880,7 @@ include vericcl/verification/online/round_calibration.py
 include vericcl/verification/online/runner.py
 include vericcl/verification/online/statistical_ledger.py
 include vericcl/verification/online/statistics.py
+include vericcl/verification/online/subtopology.py
 include vericcl/verification/online/trace_analysis.py
 include vericcl/verification/online/trace_causality.py
 include vericcl/verification/online/trace_format.py
