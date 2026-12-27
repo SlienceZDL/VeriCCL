@@ -81,7 +81,11 @@ class ResynthesisStream:
             self.context.records.append({'phase': 'repair_resynthesis', 'kind': self.request.kind,
                 'slice_bytes': choice.slice_bytes, 'channels': choice.channels, 'reason': self.request.reason,
                 'budget_stage': 'repair', 'outer_round_reset': False, 'incumbent_retained': True})
-            if inputs.selected_synthesis_method == 'hierarchy':
+            # Use precisely the sketch planner used by PrimaryWorkflow.initial_candidates.
+            from vericcl.planner.symmetric import sketch_setting, symmetric_candidates
+            if sketch_setting(inputs):
+                stream = iter(symmetric_candidates(inputs, parent.lease))
+            elif inputs.selected_synthesis_method == 'hierarchy':
                 child = HierarchyContext(parent.lease, records=self.context.records)
                 stream = iter(plan_hierarchy(inputs, topology, parent.model, child))
             else:

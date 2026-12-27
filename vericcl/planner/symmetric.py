@@ -16,7 +16,8 @@ try:   # imported with the module (process start), not inside the timed stage
 except ImportError:  # pragma: no cover - SCIP is a hard dependency of the solver
     _scip = None
 
-SKETCHES = ('rail', 'tree', 'weighted', 'locality', 'portfolio')
+_DIRECT = ('direct', 'striped', 'balanced', 'pipeline')
+SKETCHES = ('rail', 'tree', 'weighted', 'locality', 'portfolio') + _DIRECT
 _TREES = {}
 
 
@@ -223,7 +224,65 @@ class _LocalTrees:
         return [(src, dst, step) for step, (src, dst) in enumerate(edges, 1)]
 
 
-def _allgather(links, nodes, size, n, lease, local_trees):
+class _DirectTrees:
+    """Relative, owner-rotated trees for a fully connected local fabric."""
+
+    def __init__(self, size, balanced):
+        # A flat tree minimizes hops. A binomial tree bounds the number of
+        # serial reductions on the owner's accumulator by ceil(log2(size)).
+        edges = []
+        for child in range(1, size):
+            level = child.bit_length()
+            parent = child - (1 << (level - 1)) if balanced else 0
+            edges.append((parent, child, level if balanced else 1))
+        self.outward = tuple(edges)
+        self.inward = tuple((b, a, (size - 1).bit_length() - level + 1)
+                            for a, b, level in reversed(edges))
+
+    def build(self, node, owner, reduce=False):
+        return self.inward if reduce else self.outward
+
+
+def _direct_lane(op, kind, nodes, size, n, width, plan):
+    """Assign a lane once per operation, shared by both endpoints.
+
+    Compact mode groups one complete rotation of roots on a lane. Striped
+    mode exposes more independent small transfers. Bound local fanout when
+    expanding eight channels to leave TB slots for network peers.
+    """
+    tag = min(op.target_contributors)
+    local = op.src_rank // size == op.dst_rank // size
+    lanes = min(4, width) if local else width
+    if kind is CollectiveKind.ALL_GATHER:
+        tile, origin = tag % n, (tag // n) // size
+        if plan == 'pipeline':
+            # With two nodes, eight local lanes and four remote lanes
+            # use at most 120 TB slots for an eight-GPU node.
+            if local and nodes == 2 and size == 8 and n <= 4:
+                return (tile + origin * n) % width
+            return tile % lanes if local else tile % width
+        if local:
+            return (tile + (0 if plan == 'direct' else origin * n)) % lanes
+        peer = (op.dst_rank // size - origin - 1) % nodes
+        return (tile + ((op.src_rank % size) * (nodes - 1) + peer) * n) % width
+    tile = (tag % n) // size
+    owner = (tag % n) % size
+    if plan == 'pipeline':
+        # Keep partial and result transfers on one peer FIFO. A full
+        # rotation puts one root on every host before reusing a lane.
+        return (tile // nodes + owner) % lanes if not local else (tile // nodes) % lanes
+    if plan == 'striped':
+        # Partial sums and final values can use independent queues.
+        return (tile + owner) % lanes
+    # Use the same lane on each local peer pair for reductions and
+    # broadcasts. For rail transfers allocate one queue per root rotation.
+    if local:
+        base = min(op.src_rank, op.dst_rank) % size
+        return (tile // nodes + base) % lanes
+    return (tile // nodes + owner + (width // 2 if op.kind == 'send' else 0)) % width
+
+
+def _allgather(links, nodes, size, n, lease, local_trees, *, direct=False):
     for node in range(nodes):
         for local in range(size):
             rank = node * size + local
@@ -257,18 +316,20 @@ def _allgather(links, nodes, size, n, lease, local_trees):
                 spread(origin, None, (0, 0.), 'o')
                 previous = None
                 for hop in range(1, nodes):
-                    src = ((origin + hop - 1) % nodes) * size + local
+                    src = origin_rank if direct else ((origin + hop - 1) % nodes) * size + local
                     dst = ((origin + hop) % nodes) * size + local
                     identifier = '%sh%d' % (prefix, hop)
+                    stage = 1 if direct else hop
+                    priority = float(stage * (depth + 1))
                     out.emit(identifier, 'send', src, dst, contributors, contributors,
-                             frozenset((previous,)) if previous else frozenset(), hop,
-                             float(hop * (depth + 1)))
-                    previous = identifier
-                    spread((origin + hop) % nodes, identifier, (hop, float(hop * (depth + 1))), 'r%d.' % hop)
+                             frozenset((previous,)) if previous else frozenset(), stage, priority)
+                    if not direct:
+                        previous = identifier
+                    spread((origin + hop) % nodes, identifier, (stage, priority), 'r%d.' % hop)
     return out.operations
 
 
-def _allreduce(links, nodes, size, n, lease, local_trees, *, tree):
+def _allreduce(links, nodes, size, n, lease, local_trees, *, tree, direct=False, pipeline=False):
     dims = nodes.bit_length() - 1
     if nodes < 1 or 1 << dims != nodes:
         raise SemanticError('AllReduce rail sketch needs a power-of-two node count')
@@ -302,17 +363,40 @@ def _allreduce(links, nodes, size, n, lease, local_trees, *, tree):
             out.emit(identifier, 'rrc', src, dst, held, target, dependencies, stage, priority)
             return held | acc, identifier
 
+        # Rotate across owners as well as tiles so partial rotations do
+        # not concentrate the inter-node reduction on one host.
+        if direct:
+            root = (position // size + owner) % nodes
         # 1. intra-node reduce to the owner
         for node in range(nodes):
             base = node * size
             inward = local_trees.build(node, owner, reduce=True) if local_trees else reduce_tree
+            if pipeline and inward:
+                # A cyclic permutation is legal only for the flat tree.
+                # Start different slices on different incoming NVLinks.
+                first = (position // size + node) % len(inward)
+                inward = inward[first:] + inward[:first]
             for child, parent, step in inward:
                 src = base + (child + owner) % size
                 dst = base + (parent + owner) % size
-                state[dst] = rrc('%sp%d.%d.%d' % (prefix, node, child, parent), src, dst, 0, float(step))
+                priority = float(step) + (0.5 if direct and node == root else 0)
+                state[dst] = rrc('%sp%d.%d.%d' % (prefix, node, child, parent), src, dst, 0, priority)
         # XOR translation preserves every edge of the rail hypercube.
         depth = dims
-        if tree:
+        if direct:
+            # The accumulator is serialized by rrc(). All return sends
+            # read the completed sum and may proceed independently.
+            depth = 2
+            hub = root * size + owner
+            leaves = [((root + i) % nodes) * size + owner for i in range(1, nodes)]
+            for src in leaves:
+                state[hub] = rrc('%sq%d' % (prefix, src), src, hub, 1, float(rdepth + 1))
+            for dst in leaves:
+                key = '%sv%d' % (prefix, dst)
+                out.emit(key, 'send', hub, dst, target, target, frozenset([state[hub][1]]),
+                         2, float(rdepth + 2))
+                state[dst] = (target, key)
+        elif tree:
             root = (position // size) % nodes
             for d in range(dims):
                 for base in range(0, nodes, 2 << d):
@@ -402,18 +486,25 @@ def symmetric_candidates(inputs, lease):
         local_trees = (_LocalTrees(links, size, inputs.hyperparameters.slice_size_bytes,
                                    locality=plan == 'locality')
                        if plan in {'weighted', 'locality'} else None)
+        direct = plan in _DIRECT
+        if direct:
+            local_trees = _DirectTrees(size, balanced=plan == 'balanced')
         if kind is CollectiveKind.ALL_GATHER:
-            ops = _allgather(links, nodes, size, n, lease, local_trees)
+            ops = _allgather(links, nodes, size, n, lease, local_trees, direct=direct)
         else:
-            ops = _allreduce(links, nodes, size, n, lease, local_trees, tree=plan != 'rail')
+            ops = _allreduce(links, nodes, size, n, lease, local_trees,
+                             tree=plan != 'rail', direct=direct, pipeline=plan == 'pipeline')
         operations = []
         for op in ops:
             if (op.src_rank, op.dst_rank) not in links:
                 raise SemanticError('rail plan requires a missing directed topology edge')
-            lane = _lane(op, kind, nodes, size, n, width)
-            if local_trees and op.src_rank // size == op.dst_rank // size:
+            if direct:
+                lane = _direct_lane(op, kind, nodes, size, n, width, plan)
+            elif local_trees and op.src_rank // size == op.dst_rank // size:
                 part = min(op.target_contributors) % n
                 lane = (part if kind is CollectiveKind.ALL_GATHER else part // size) % width
+            else:
+                lane = _lane(op, kind, nodes, size, n, width)
             operations.append(replace(op, channel=lane))
         yield NetworkCandidate(inputs.rank_count, n, inputs.hyperparameters.slice_size_bytes,
                                tuple(operations), 'symmetric_' + plan)

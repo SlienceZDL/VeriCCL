@@ -1,0 +1,55 @@
+"""Structural invariants of direct allgather/allreduce, independent of XML emission."""
+from collections import Counter
+
+import pytest
+from vericcl.planner.symmetric import _DirectTrees, _allgather, _allreduce, _direct_lane
+from vericcl.semantics.collective import CollectiveKind
+
+
+@pytest.mark.parametrize('plan', ['direct', 'striped', 'balanced', 'pipeline'])
+@pytest.mark.parametrize('nodes', [2, 4])
+@pytest.mark.parametrize('ar', [True, False])
+def test_rails(plan, nodes, ar):
+    size = 8
+    ranks = nodes * size
+    links = {(i, j) for i in range(ranks) for j in range(ranks) if i != j and
+             (i // size == j // size or i % size == j % size)}
+    trees = _DirectTrees(size, balanced=plan == 'balanced')
+    tiles = nodes
+    n = tiles * size if ar else tiles
+    kind = CollectiveKind.ALL_REDUCE if ar else CollectiveKind.ALL_GATHER
+    if ar:
+        ops = _allreduce(links, nodes, size, n, None, trees, tree=True, direct=True,
+                         pipeline=plan == 'pipeline')
+    else:
+        ops = _allgather(links, nodes, size, n, None, trees, direct=True)
+    remote = Counter()
+    done = set()
+    # Execute the logical operations and independently check every
+    # dependency, reduction input and final contributor set.
+    state = {(r, r*n+i if not ar else i): {r*n+i} for r in range(ranks) for i in range(n)}
+    for op in ops:
+        src, dst = op.src_rank, op.dst_rank
+        assert (src, dst) in links and op.dependencies <= done
+        assert op.operation_id not in done
+        done.add(op.operation_id)
+        index = min(op.target_contributors)
+        payload = state[src, index]
+        assert payload == op.contributors
+        if op.kind == 'rrc':
+            assert payload.isdisjoint(state[dst, index])
+            state[dst, index] = state[dst, index] | payload
+        else:
+            assert payload == op.target_contributors
+            state[dst, index] = payload
+        if src // size != dst // size:
+            remote[src, dst] += 1
+            if not ar:
+                assert src == index // n and not op.dependencies
+        for width in (1, 2, 4, 8):
+            assert 0 <= _direct_lane(op, kind, nodes, size, n, width, plan) < width
+    assert len(remote) == ranks * (nodes - 1)
+    assert set(remote.values()) == ({2} if ar else {tiles})
+    for rank in range(ranks):
+        for index in range(n if ar else n*ranks):
+            assert state[rank, index] == (set(range(index, n*ranks, n)) if ar else {index})

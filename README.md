@@ -198,3 +198,29 @@ Pass the network and buffer settings from `runtime.json` with additional `-x NAM
 | `checkpoints/`, `live/` | Resume state and resident-session records |
 
 Use `.venv/bin/python -m vericcl COMMAND --help` for all options. See [supported configurations](docs/supported-configuration.md), [architecture](docs/architecture.md), and the [runtime guide](runtime/msccl-trace/README.md) for details.
+
+### Optional direct-rail sketches for AG and AR
+
+Set `atom.strategies.symmetric_sketch` in the existing inputs. These opt-in sketches
+assume equal-size nodes, automatic hierarchy, contiguous ranks, full local
+connectivity and a directed link between matching GPU positions on every
+pair of nodes. AR uses power-of-two node counts and a multiple of the local
+GPU count in slices per rank. Keep the existing calibration settings when
+running on the real cluster. Run with a fixed slice size and a channel
+candidate in 1, 2, 4, 8 to compare the same workload and geometry.
+
+| Sketch | Local schedule | Across hosts |
+|---|---|---|
+| direct | Flat fanout, compact queues | Direct AG, rotating AR roots with separate partial and return lanes where possible |
+| striped | Flat fanout, spread work across lanes | Distribute transfers by tile and owner |
+| balanced | Binomial reduce and broadcast | Same direct routes as the compact sketch |
+| pipeline | Flat fanout, rotate AR reduction order by tile | Reuse a peer FIFO for partial and return transfers |
+
+An AG slice goes straight to the matching rank on each remote node. For
+AR each node reduces a slice locally, its owners reduce at a rotating
+root, and the complete value is broadcast first to owners, then locally.
+The planner emits logical operations and dependencies only. All selected
+candidates still require lowering, resource and symbolic checks. Structural
+and partition re-synthesis now respect the selected sketch. The default
+portfolio is unchanged. Rank order must match the physical rail mapping.
+A nominal model or a successful check alone does not establish GPU throughput.
