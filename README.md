@@ -215,7 +215,11 @@ candidate in 1, 2, 4, 8 to compare the same workload and geometry.
 | striped | Flat fanout, spread work across lanes | Distribute transfers by tile and owner |
 | balanced | Binomial reduce and broadcast | Same direct routes as the compact sketch |
 | pipeline | Flat fanout, rotate AR reduction order by tile | Reuse a peer FIFO for partial and return transfers |
+| interleaved | Numeric AG chunk order, separate one AR reduction peer | Distribute adjacent AR offsets across independent root rotations |
 
+For interleaved AR, use a multiple of the total rank count in slices. One
+rotation assigns a global root to every rank. Up to half the channel budget
+is used for independent network instances. The other lanes handle local work.
 An AG slice goes straight to the matching rank on each remote node. For
 AR each node reduces a slice locally, its owners reduce at a rotating
 root, and the complete value is broadcast first to owners, then locally.

@@ -6,7 +6,7 @@ from vericcl.planner.symmetric import _DirectTrees, _allgather, _allreduce, _dir
 from vericcl.semantics.collective import CollectiveKind
 
 
-@pytest.mark.parametrize('plan', ['direct', 'striped', 'balanced', 'pipeline'])
+@pytest.mark.parametrize('plan', ['direct', 'striped', 'balanced', 'pipeline', 'interleaved'])
 @pytest.mark.parametrize('nodes', [2, 4])
 @pytest.mark.parametrize('ar', [True, False])
 def test_rails(plan, nodes, ar):
@@ -20,7 +20,7 @@ def test_rails(plan, nodes, ar):
     kind = CollectiveKind.ALL_REDUCE if ar else CollectiveKind.ALL_GATHER
     if ar:
         ops = _allreduce(links, nodes, size, n, None, trees, tree=True, direct=True,
-                         pipeline=plan == 'pipeline')
+                         pipeline=plan == 'pipeline', interleaved=plan == 'interleaved')
     else:
         ops = _allgather(links, nodes, size, n, None, trees, direct=True)
     remote = Counter()
@@ -60,7 +60,7 @@ def test_rails(plan, nodes, ar):
 def test_separate_tb_budget_for_ag(nodes, tiles):
     size = 8
     links = {(i, j) for i in range(nodes*size) for j in range(nodes*size) if i != j}
-    for plan in ('direct', 'striped', 'balanced', 'pipeline'):
+    for plan in ('direct', 'striped', 'balanced', 'pipeline', 'interleaved'):
         trees = _DirectTrees(size, balanced=plan == 'balanced')
         ops = _allgather(links, nodes, size, tiles, None, trees, direct=True)
         owners = [set() for _ in range(nodes*size)]
@@ -69,3 +69,23 @@ def test_separate_tb_budget_for_ag(nodes, tiles):
             owners[op.src_rank].add(('send', op.dst_rank, ch))
             owners[op.dst_rank].add(('recv', op.src_rank, ch))
         assert max(map(len, owners)) <= 108
+
+
+@pytest.mark.parametrize('nodes,lanes,replicas', [(4, 2, 1), (4, 4, 2), (2, 8, 8), (4, 8, 4)])
+def test_interleaved_owners(nodes, lanes, replicas):
+    size = 8
+    n = size * nodes * replicas
+    links = {(i, j) for i in range(nodes*size) for j in range(nodes*size) if i != j}
+    ops = _allreduce(links, nodes, size, n, None, _DirectTrees(size, False),
+                     tree=True, direct=True, interleaved=True)
+    owners = [set() for _ in range(size*nodes)]
+    for op in ops:
+        ch = _direct_lane(op, CollectiveKind.ALL_REDUCE, nodes, size, n, lanes, 'interleaved')
+        owners[op.src_rank].add((op.dst_rank, ch, 'send'))
+        owners[op.dst_rank].add((op.src_rank, ch, 'recv'))
+        if op.src_rank // size != op.dst_rank // size:
+            offset = min(op.target_contributors)
+            assert (op.dst_rank if op.kind == 'rrc' else op.src_rank) == offset // replicas
+            assert ch == 2 * (offset % (lanes // 2))
+    assert max(map(len, owners)) <= 108
+    assert all({ch for _, ch, _ in peers} == set(range(lanes)) for peers in owners)

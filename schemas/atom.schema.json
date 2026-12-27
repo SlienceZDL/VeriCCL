@@ -108,6 +108,7 @@
             "striped",
             "balanced",
             "pipeline",
+            "interleaved",
             null
           ],
           "minLength": 1

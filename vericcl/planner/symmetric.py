@@ -16,7 +16,7 @@ try:   # imported with the module (process start), not inside the timed stage
 except ImportError:  # pragma: no cover - SCIP is a hard dependency of the solver
     _scip = None
 
-_DIRECT = ('direct', 'striped', 'balanced', 'pipeline')
+_DIRECT = ('direct', 'striped', 'balanced', 'pipeline', 'interleaved')
 SKETCHES = ('rail', 'tree', 'weighted', 'locality', 'portfolio') + _DIRECT
 _TREES = {}
 
@@ -268,6 +268,14 @@ def _direct_lane(op, kind, nodes, size, n, width, plan):
             return (tile + (0 if plan == 'direct' else origin * n)) % lanes
         peer = (op.dst_rank // size - origin - 1) % nodes
         return (tile + ((op.src_rank % size) * (nodes - 1) + peer) * n) % width
+    if plan == 'interleaved':
+        # Adjacent offsets are independent instances. Keep one network
+        # FIFO per instance and use an extra local FIFO for one reduce
+        # peer to overlap the return wave without doubling all TBs.
+        lane = 2 * ((tag % n) % max(1, width // 2))
+        separate = (local and width > 1 and op.kind == 'rrc' and
+                    (op.src_rank - op.dst_rank) % size == 1)
+        return lane + int(separate)
     tile = (tag % n) // size
     owner = (tag % n) % size
     if plan == 'pipeline':
@@ -332,7 +340,7 @@ def _allgather(links, nodes, size, n, lease, local_trees, *, direct=False):
     return out.operations
 
 
-def _allreduce(links, nodes, size, n, lease, local_trees, *, tree, direct=False, pipeline=False):
+def _allreduce(links, nodes, size, n, lease, local_trees, *, tree, direct=False, pipeline=False, interleaved=False):
     dims = nodes.bit_length() - 1
     if nodes < 1 or 1 << dims != nodes:
         raise SemanticError('AllReduce rail sketch needs a power-of-two node count')
@@ -349,8 +357,11 @@ def _allreduce(links, nodes, size, n, lease, local_trees, *, tree, direct=False,
     rdepth = max((s for _, _, s in reduce_tree), default=size - 1)
     out = _Emitter(n, lease)
     ranks = nodes * size
+    replicas = n // ranks if interleaved else 1
+    if interleaved and (n % ranks or n < ranks):
+        raise SemanticError('interleaved AR needs complete rotations of the global root')
     for position in range(n):
-        owner = position % size
+        owner = position // replicas % size
         target = frozenset(rank * n + position for rank in range(ranks))
         state = {}
         for rank in range(ranks):
@@ -369,15 +380,15 @@ def _allreduce(links, nodes, size, n, lease, local_trees, *, tree, direct=False,
         # Rotate across owners as well as tiles so partial rotations do
         # not concentrate the inter-node reduction on one host.
         if direct:
-            root = (position // size + owner) % nodes
+            root = position // (replicas * size) if interleaved else (position // size + owner) % nodes
         # 1. intra-node reduce to the owner
         for node in range(nodes):
             base = node * size
             inward = local_trees.build(node, owner, reduce=True) if local_trees else reduce_tree
-            if pipeline and inward:
+            if (pipeline or interleaved) and inward:
                 # A cyclic permutation is legal only for the flat tree.
                 # Start different slices on different incoming NVLinks.
-                first = (position // size + node) % len(inward)
+                first = ((root if interleaved else position // size) + node) % len(inward)
                 inward = inward[first:] + inward[:first]
             for child, parent, step in inward:
                 src = base + (child + owner) % size
@@ -496,7 +507,8 @@ def symmetric_candidates(inputs, lease):
             ops = _allgather(links, nodes, size, n, lease, local_trees, direct=direct)
         else:
             ops = _allreduce(links, nodes, size, n, lease, local_trees,
-                             tree=plan != 'rail', direct=direct, pipeline=plan == 'pipeline')
+                             tree=plan != 'rail', direct=direct, pipeline=plan == 'pipeline',
+                             interleaved=plan == 'interleaved')
         operations = []
         for op in ops:
             if (op.src_rank, op.dst_rank) not in links:
@@ -508,6 +520,12 @@ def symmetric_candidates(inputs, lease):
                 lane = (part if kind is CollectiveKind.ALL_GATHER else part // size) % width
             else:
                 lane = _lane(op, kind, nodes, size, n, width)
+            if plan == 'interleaved':
+                # Numeric offset order prevents lexical ties such as
+                # g100 before g36 on otherwise equal priority queues.
+                tag = min(op.target_contributors)
+                offset = tag / (4 * nodes * size * n)
+                op = replace(op, priority_time=op.priority_time + offset)
             operations.append(replace(op, channel=lane))
         yield NetworkCandidate(inputs.rank_count, n, inputs.hyperparameters.slice_size_bytes,
                                tuple(operations), 'symmetric_' + plan)
