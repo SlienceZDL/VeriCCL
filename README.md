@@ -204,7 +204,7 @@ Use `.venv/bin/python -m vericcl COMMAND --help` for all options. See [supported
 Set `atom.strategies.symmetric_sketch` in the existing inputs. These opt-in sketches
 assume equal-size nodes, automatic hierarchy, contiguous ranks, full local
 connectivity and a directed link between matching GPU positions on every
-pair of nodes. AR uses power-of-two node counts and a multiple of the local
+pair of nodes. AR uses power-of-two node counts and, except for the paired-owner plan, a multiple of the local
 GPU count in slices per rank. Keep the existing calibration settings when
 running on the real cluster. Run with a fixed slice size and a channel
 candidate in 1, 2, 4, 8 to compare the same workload and geometry.
@@ -216,12 +216,46 @@ candidate in 1, 2, 4, 8 to compare the same workload and geometry.
 | balanced | Binomial reduce and broadcast | Same direct routes as the compact sketch |
 | pipeline | Flat fanout, rotate AR reduction order by tile | Reuse a peer FIFO for partial and return transfers |
 | interleaved | Numeric AG chunk order, separate one AR reduction peer | Distribute adjacent AR offsets across independent root rotations |
+| compact | Rotated binomial trees using XOR neighbors | Direct AG exchange or rotating AR root |
+| split | AG separates local and forwarded waves, AR separates reduction and broadcast for widths above one | Use a common lane for each slice at both endpoints |
+| paired | AR over half as many owners per tile, alternating the active GPU in each adjacent pair | Rotate the global AR root across nodes |
+| duplex | AR over XOR trees within each node | Exchange old partial sums simultaneously on each dimension of the inter-node hypercube |
+
+The last four choices are explicit settings. For compact AG and all four
+new AR plans, use a power-of-two local size of at least two GPUs. Within a
+node, the binomial tree rotates bit dimensions with the tile index and uses
+different permutations for reduction and broadcast. The communicator,
+symbolic state, storage allocator, progress checks and repair acceptance
+rules stay unchanged. The duplex branch may need scratch storage. The
+volume cost of recursive doubling grows with the number of hosts.
+
+For a 4 MiB array on two hosts with eight GPUs each, set the following
+physical partition in the usual input files. The width column gives the
+initial channel choice. The separate repair driver explores a second
+partition or width before applying the ordinary acceptance check.
+
+| Collective | symmetric_sketch | slice_size_bytes | Initial width | NCCL_BUFFSIZE | XML chunks per loop |
+|---|---|---:|---:|---:|---:|
+| AG | compact | 262144 | 1 | 4194304 | 16 |
+| AG | split | 262144 | 2 | 4194304 | 16 |
+| AR | paired | 1048576 | 1 | 16777216 | 4 |
+| AR | compact | 524288 | 1 | 16777216 | 8 |
+| AR | split | 524288 | 2 | 16777216 | 8 |
+| AR | duplex | 524288 | 1 | 16777216 | 8 |
+
+For AG the test size is the total gathered output. Each rank supplies its
+own segment. For paired AR, set the slice count to a multiple of half the
+local GPU count. This layout assumes adjacent local GPU indices share a
+rail in the topology. Check the mapping before interpreting predictions.
+The [reproduction driver](https://github.com/SlienceZDL/Repair/blob/nicusage-backup/synthesis/latency_generate.py)
+and [job table](https://github.com/SlienceZDL/Repair/blob/nicusage-backup/xml/latency-jobs.csv)
+record the explicit search settings and both sides of each solve.
 
 For interleaved AR, use a multiple of the total rank count in slices. One
 rotation assigns a global root to every rank. Up to half the channel budget
 is used for independent network instances. The other lanes handle local work.
 An AG slice goes straight to the matching rank on each remote node. For
-AR each node reduces a slice locally, its owners reduce at a rotating
+direct-root AR each node reduces a slice locally, its owners reduce at a rotating
 root, and the complete value is broadcast first to owners, then locally.
 The planner emits logical operations and dependencies only. All selected
 candidates still require lowering, resource and symbolic checks. Structural
