@@ -182,7 +182,8 @@
     "runtime/msccl-trace/patches/0008-vericcl-bounded-abort-signal.patch": "497e48804704e33eafb2adb096f5433227c66d88e39673a32b07996cee119d12",
     "runtime/include/vericcl_plan.h": "e9e41964b303d7f47ea81ccaf69f79c127a6c0f96c58152e6605e405b99281b6",
     "runtime/msccl-trace/patches/0009-vericcl-live-trace-cycle.patch": "2c2feec3dfeae664bc4f5ed133e8b7afdfa73fdbe5bfac39a614c8fa7752b667",
-    "runtime/msccl-trace/patches/0010-vericcl-cached-occupancy-check.patch": "274cb77c428e3cacd67a1dbc3e07758abc0179022b92a272e75aaee83af1479b"
+    "runtime/msccl-trace/patches/0010-vericcl-cached-occupancy-check.patch": "274cb77c428e3cacd67a1dbc3e07758abc0179022b92a272e75aaee83af1479b",
+    "runtime/msccl-trace/patches/0011-vericcl-device-first-wait.patch": "e3c50503d468d2517a6bf7f9af4ed31d7344c8bcc24770dc07f9b16a6fcedfaa"
   },
   "native_json_dependency": {
     "repository": "https://github.com/nlohmann/json",

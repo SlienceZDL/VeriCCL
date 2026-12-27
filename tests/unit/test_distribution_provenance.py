@@ -110,3 +110,17 @@ def test_runtime_prepare_cli_publishes_only_a_preparation_result(tmp_path):
     assert report["status"] == "prepared"
     assert report["compiled"] is False
     assert Path(report["source_dir"]).is_dir()
+
+
+def test_dependency_wait_prefers_device_progress_and_keeps_bounded_abort(tmp_path):
+    from runtime.build_runtime import prepare_runtime
+
+    root = Path(__file__).resolve().parents[2]
+    prepared = prepare_runtime(root, tmp_path / "source")
+    source = (prepared / "src/collectives/device/msccl_interpreter.h").read_text()
+    step = source[source.index("i < mscclTB->nsteps"):source.index("NPKIT_EVENT_DEP_CHECK_EXIT")]
+    checks = "if (vericclAbortRequested(tid, nthreads)) return;"
+    progress = step.index("if (curFlag >= goalFlag && GET_WORKINDEX_FROM_FLAG(curFlag) == workIndex)")
+    assert step.count(checks) == 2
+    assert step.index(checks) < progress < step.index("++depSpins == 256u")
+    assert step.index("++depSpins == 256u") < step.index("load(ncclShmem.comm.abortFlag)") < step.rindex(checks)

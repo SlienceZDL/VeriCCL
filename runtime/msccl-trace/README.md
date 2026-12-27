@@ -51,3 +51,13 @@ The v5 single-invocation capture uses the nanosecond `globaltimer` on SM 7.0 and
 The parser requires reference samples to bracket the target invocation and retains mapping errors. Step durations within a device are computed directly from that device's time differences. Cross-device order is determined when error intervals do not overlap; otherwise, it is marked uncertain. The first and last steps of a complete trace define a global time interval with error bounds. Each rank's CUDA event time is recorded separately to preserve the meaning of both measurements.
 
 `runtime/msccl-trace/tools/vericcl_clock_sync.cu` is an earlier standalone reference tool. v5 uses the before-and-after reference measurements in `runtime/probes/clock_reference.cuh`, avoiding direct extrapolation from an older sample set outside the target interval.
+
+## Device-first dependency wait experiment
+
+Patch 0011 tests the volatile device progress flag before polling the mapped
+host abort flag. A stalled dependency polls for abort every 256 unsuccessful
+reads. Both block-wide checks, the work-index condition and the barrier after
+the wait are unchanged. This bounds the number of spins between abort polls,
+not elapsed wall time. Measure this isolated runtime against its parent with
+identical XML, buffer size, devices and benchmark settings. Do not mix this
+comparison into a schedule-only ranking.

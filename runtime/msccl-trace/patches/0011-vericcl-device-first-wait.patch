@@ -1,0 +1,19 @@
+--- a/src/collectives/device/msccl_interpreter.h
++++ b/src/collectives/device/msccl_interpreter.h
+@@ -190,8 +190,15 @@
+             int16_t dependentStep = mscclTB->dependentStep[dependentPointer+tid];
+             uint64_t goalFlag = COMPUTE_FLAG(workIndex, iter, dependentStep);
++            // The progress word is in device memory. Polling the mapped host
++            // abort flag before *each* read puts a PCIe read on the ready path.
++            // Keep both uniform abort checks around this dependency wait.
++            unsigned int depSpins = 0;
+             while (true){
+-              if (load(ncclShmem.comm.abortFlag) != 0) break;
+               uint64_t curFlag = (mscclFlags + dependentBid)->flag;
+               if (curFlag >= goalFlag && GET_WORKINDEX_FROM_FLAG(curFlag) == workIndex) break;
++              if (++depSpins == 256u) {
++                depSpins = 0;
++                if (load(ncclShmem.comm.abortFlag) != 0) break;
++              }
+             }
+           }
