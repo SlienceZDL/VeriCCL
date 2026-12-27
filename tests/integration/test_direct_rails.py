@@ -53,3 +53,19 @@ def test_rails(plan, nodes, ar):
     for rank in range(ranks):
         for index in range(n if ar else n*ranks):
             assert state[rank, index] == (set(range(index, n*ranks, n)) if ar else {index})
+
+
+@pytest.mark.parametrize('nodes', [2, 4])
+@pytest.mark.parametrize('tiles', [1, 2, 4, 8, 16])
+def test_separate_tb_budget_for_ag(nodes, tiles):
+    size = 8
+    links = {(i, j) for i in range(nodes*size) for j in range(nodes*size) if i != j}
+    for plan in ('direct', 'striped', 'balanced', 'pipeline'):
+        trees = _DirectTrees(size, balanced=plan == 'balanced')
+        ops = _allgather(links, nodes, size, tiles, None, trees, direct=True)
+        owners = [set() for _ in range(nodes*size)]
+        for op in ops:
+            ch = _direct_lane(op, CollectiveKind.ALL_GATHER, nodes, size, tiles, 8, plan)
+            owners[op.src_rank].add(('send', op.dst_rank, ch))
+            owners[op.dst_rank].add(('recv', op.src_rank, ch))
+        assert max(map(len, owners)) <= 108

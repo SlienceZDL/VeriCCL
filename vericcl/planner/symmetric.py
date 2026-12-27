@@ -256,10 +256,13 @@ def _direct_lane(op, kind, nodes, size, n, width, plan):
     if kind is CollectiveKind.ALL_GATHER:
         tile, origin = tag % n, (tag // n) // size
         if plan == 'pipeline':
-            # With two nodes, eight local lanes and four remote lanes
-            # use at most 120 TB slots for an eight-GPU node.
-            if local and nodes == 2 and size == 8 and n <= 4:
-                return (tile + origin * n) % width
+            # On two eight-GPU hosts, splitting every local transfer
+            # across eight lanes would require 120 TBs. Split only half
+            # of the forwarded wave (6 local lanes, 4 per remote peer).
+            if nodes == 2 and size == 8 and n == 4 and width == 8:
+                if local:
+                    return tile + (n if origin and tile < n // 2 else 0)
+                return tile + (op.src_rank % 2) * n
             return tile % lanes if local else tile % width
         if local:
             return (tile + (0 if plan == 'direct' else origin * n)) % lanes

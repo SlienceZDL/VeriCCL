@@ -224,3 +224,8 @@ candidates still require lowering, resource and symbolic checks. Structural
 and partition re-synthesis now respect the selected sketch. The default
 portfolio is unchanged. Rank order must match the physical rail mapping.
 A nominal model or a successful check alone does not establish GPU throughput.
+
+For this A100 deployment set `runtime.limits.tbs_per_rank` to **108**.
+The generic format allows more TBs than the tested launch budget. Count all
+send and receive TBs on each individual rank, including any local work,
+after lowering. Do not split or truncate the emitted XML to enforce this limit.
