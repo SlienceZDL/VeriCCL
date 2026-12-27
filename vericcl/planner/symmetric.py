@@ -16,7 +16,8 @@ try:   # imported with the module (process start), not inside the timed stage
 except ImportError:  # pragma: no cover - SCIP is a hard dependency of the solver
     _scip = None
 
-_DIRECT = ('direct', 'striped', 'balanced', 'pipeline', 'interleaved')
+_SMALL = ('compact', 'split', 'paired', 'duplex')
+_DIRECT = ('direct', 'striped', 'balanced', 'pipeline', 'interleaved') + _SMALL
 SKETCHES = ('rail', 'tree', 'weighted', 'locality', 'portfolio') + _DIRECT
 _TREES = {}
 
@@ -243,6 +244,64 @@ class _DirectTrees:
         return self.inward if reduce else self.outward
 
 
+class _XorTrees(_DirectTrees):
+    """Translate binomial trees by XOR, rotating dimensions across tiles.
+
+    build() returns relative vertices, like _DirectTrees. In a power-of-two
+    group every edge now uses one of log2(size) local peers. Rotate the
+    long (first reduction) wave away from the long (last broadcast) wave.
+    """
+    def __init__(self, size):
+        if size < 2 or size & (size - 1):
+            raise SemanticError('XOR trees require a power-of-two local group of size >= 2')
+        super().__init__(size, balanced=True)
+        self.size = size
+        self.cache = {}
+
+    def tile(self, owner, tile, reduce=False):
+        bits = self.size.bit_length() - 1
+        shift = (tile + int(reduce)) % bits
+        key = owner, shift, reduce
+        if key not in self.cache:
+            def relative(v):
+                rotated = ((v << shift) | (v >> (bits - shift))) & (self.size - 1)
+                return ((owner ^ rotated) - owner) % self.size
+
+            edges = self.inward if reduce else self.outward
+            self.cache[key] = tuple((relative(a), relative(b), level) for a, b, level in edges)
+        return self.cache[key]
+
+
+def _small_lane(op, kind, size, n, width, plan):
+    """Separate producer and consumer waves without multiplying all peer queues."""
+    tag = min(op.target_contributors)
+    local = op.src_rank // size == op.dst_rank // size
+    if kind is CollectiveKind.ALL_GATHER:
+        tile = tag % n
+        if not local:
+            return tile % width
+        # Distinguish own-host and forwarded chunks on *every* host.
+        wave = int(op.src_rank // size != tag // n // size)
+        if plan == 'split':
+            # At most four local lanes (56 local blocks on 8 GPUs).
+            half = min(width, 4) // 2
+            return wave * half + tile % max(1, half)
+        dimension = ((op.src_rank % size) ^ (op.dst_rank % size)).bit_length() - 1
+        return (dimension + tile + wave * max(1, width // 2)) % width
+    position = tag % n
+    span = size // 2 if plan == 'paired' else size
+    tile, index = divmod(position, span)
+    if local:
+        # A dedicated return queue avoids a head-of-line wait on later
+        # local reductions. Compact reuses queues at very small widths.
+        if plan == 'compact':
+            return tile % width
+        return (2 * tile + int(op.kind == 'send')) % width
+    # A given slice uses one network lane for the outgoing and return waves.
+    # Paired rotates the active owner of each adjacent GPU pair every tile.
+    return (tile + index) % width
+
+
 def _direct_lane(op, kind, nodes, size, n, width, plan):
     """Assign a lane once per operation, shared by both endpoints.
 
@@ -250,6 +309,8 @@ def _direct_lane(op, kind, nodes, size, n, width, plan):
     mode exposes more independent small transfers. Bound local fanout when
     expanding eight channels to leave TB slots for network peers.
     """
+    if plan in _SMALL:
+        return _small_lane(op, kind, size, n, width, plan)
     tag = min(op.target_contributors)
     local = op.src_rank // size == op.dst_rank // size
     lanes = min(4, width) if local else width
@@ -314,7 +375,8 @@ def _allgather(links, nodes, size, n, lease, local_trees, *, direct=False):
                     # broadcast tree rooted at the rail GPU `local` of `node`
                     producer = {0: holder_op}
                     base = node * size
-                    tree = local_trees.build(node, local) if local_trees else bcast
+                    tree = (local_trees.tile(local, position) if isinstance(local_trees, _XorTrees)
+                            else local_trees.build(node, local) if local_trees else bcast)
                     for parent, child, step in tree:
                         src = base + (parent + local) % size
                         dst = base + (child + local) % size
@@ -340,12 +402,16 @@ def _allgather(links, nodes, size, n, lease, local_trees, *, direct=False):
     return out.operations
 
 
-def _allreduce(links, nodes, size, n, lease, local_trees, *, tree, direct=False, pipeline=False, interleaved=False):
+def _allreduce(links, nodes, size, n, lease, local_trees, *, tree, direct=False, pipeline=False, interleaved=False,
+               paired=False):
     dims = nodes.bit_length() - 1
     if nodes < 1 or 1 << dims != nodes:
         raise SemanticError('AllReduce rail sketch needs a power-of-two node count')
-    if n % size:
-        raise SemanticError('AllReduce rail sketch needs a multiple of %d slices per rank' % size)
+    span = size // 2 if paired else size
+    if paired and (size < 2 or size % 2 or not direct or interleaved):
+        raise SemanticError('paired AR requires even local groups and direct rails')
+    if n < span or n % span:
+        raise SemanticError('AllReduce rail sketch needs a multiple of %d slices per rank' % span)
     for node in range(nodes):
         for local in range(size):
             for d in range(dims):
@@ -361,7 +427,8 @@ def _allreduce(links, nodes, size, n, lease, local_trees, *, tree, direct=False,
     if interleaved and (n % ranks or n < ranks):
         raise SemanticError('interleaved AR needs complete rotations of the global root')
     for position in range(n):
-        owner = position // replicas % size
+        tile, index = divmod(position, span)
+        owner = 2 * index + tile % 2 if paired else position // replicas % size
         target = frozenset(rank * n + position for rank in range(ranks))
         state = {}
         for rank in range(ranks):
@@ -380,11 +447,13 @@ def _allreduce(links, nodes, size, n, lease, local_trees, *, tree, direct=False,
         # Rotate across owners as well as tiles so partial rotations do
         # not concentrate the inter-node reduction on one host.
         if direct:
-            root = position // (replicas * size) if interleaved else (position // size + owner) % nodes
+            root = position // (replicas * size) if interleaved else (tile + index) % nodes
         # 1. intra-node reduce to the owner
         for node in range(nodes):
             base = node * size
             inward = local_trees.build(node, owner, reduce=True) if local_trees else reduce_tree
+            if isinstance(local_trees, _XorTrees):
+                inward = local_trees.tile(owner, tile, reduce=True)
             if (pipeline or interleaved) and inward:
                 # A cyclic permutation is legal only for the flat tree.
                 # Start different slices on different incoming NVLinks.
@@ -441,6 +510,8 @@ def _allreduce(links, nodes, size, n, lease, local_trees, *, tree, direct=False,
             base = node * size
             producer = {0: state[base + owner][1]}
             outward = local_trees.build(node, owner) if local_trees else bcast
+            if isinstance(local_trees, _XorTrees):
+                outward = local_trees.tile(owner, tile)
             for parent, child, step in outward:
                 src = base + (parent + owner) % size
                 dst = base + (child + owner) % size
@@ -503,11 +574,16 @@ def symmetric_candidates(inputs, lease):
         direct = plan in _DIRECT
         if direct:
             local_trees = _DirectTrees(size, balanced=plan == 'balanced')
+        if plan in _SMALL and (kind is CollectiveKind.ALL_REDUCE or plan == 'compact'):
+            local_trees = _XorTrees(size)
         if kind is CollectiveKind.ALL_GATHER:
+            if plan in ('paired', 'duplex'):
+                raise SemanticError('paired and duplex are AllReduce plans')
             ops = _allgather(links, nodes, size, n, lease, local_trees, direct=direct)
         else:
             ops = _allreduce(links, nodes, size, n, lease, local_trees,
-                             tree=plan != 'rail', direct=direct, pipeline=plan == 'pipeline',
+                             tree=plan not in ('rail', 'duplex'), direct=direct and plan != 'duplex',
+                             paired=plan == 'paired', pipeline=plan == 'pipeline',
                              interleaved=plan == 'interleaved')
         operations = []
         for op in ops:
@@ -520,7 +596,7 @@ def symmetric_candidates(inputs, lease):
                 lane = (part if kind is CollectiveKind.ALL_GATHER else part // size) % width
             else:
                 lane = _lane(op, kind, nodes, size, n, width)
-            if plan == 'interleaved':
+            if plan == 'interleaved' or plan in _SMALL:
                 # Numeric offset order prevents lexical ties such as
                 # g100 before g36 on otherwise equal priority queues.
                 tag = min(op.target_contributors)

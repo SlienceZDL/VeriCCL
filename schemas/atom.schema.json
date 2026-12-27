@@ -109,6 +109,10 @@
             "balanced",
             "pipeline",
             "interleaved",
+            "compact",
+            "split",
+            "paired",
+            "duplex",
             null
           ],
           "minLength": 1

@@ -195,7 +195,8 @@ ATOM = obj({
     "strategies": section({"symmetry": flag(), "shortest_paths": flag(), "batching": flag(),
         "objective_mode": scalar("string", enum=("latency", "throughput", "auto"), default=None),
         "symmetric_sketch": scalar("string", enum=("rail", "tree", "weighted", "locality", "portfolio",
-                                              "direct", "striped", "balanced", "pipeline", "interleaved"))}),
+                                              "direct", "striped", "balanced", "pipeline", "interleaved",
+                                              "compact", "split", "paired", "duplex"))}),
     "replication": obj({"enabled": scalar("boolean", enum=(False,))}, required=("enabled",)),
     "manual": section({"enabled": flag(), "nodes": array(MANUAL_NODE, default=[])}),
 })
