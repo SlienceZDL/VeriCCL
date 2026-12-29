@@ -28,6 +28,7 @@ PATCH_FILES = (
     RUNTIME_ROOT / "patches" / "0009-vericcl-live-trace-cycle.patch",
     RUNTIME_ROOT / "patches" / "0010-vericcl-cached-occupancy-check.patch",
     RUNTIME_ROOT / "patches" / "0011-vericcl-device-first-wait.patch",
+    RUNTIME_ROOT / "patches" / "0012-vericcl-bounded-interpreter-wait.patch",
 )
 FORMAT_HEADER = RUNTIME_ROOT / "include" / "vericcl_trace_format.h"
 METADATA_FILE = RUNTIME_ROOT / "upstream.json"

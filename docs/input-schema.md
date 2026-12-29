@@ -207,7 +207,7 @@ The object/array rows below describe configuration sections, and subsequent rows
 | `atom.strategies.shortest_paths` | boolean | `false` | May be omitted or null; — | Enable candidate path reduction. |
 | `atom.strategies.batching` | boolean | `false` | May be omitted or null; — | Explicitly enable batching for hierarchical solving; the constructive tree method manages batches by its own rules. |
 | `atom.strategies.objective_mode` | string | `null` | May be omitted or null; latency / throughput / auto | Explicitly select a latency or throughput objective, or choose automatically by message size. |
-| `atom.strategies.symmetric_sketch` | string | `unspecified` | Checked when enabled; rail / tree / weighted / locality / portfolio | Optional automatic hierarchy for equal-size hosts. rail, tree (AR), weighted, locality or portfolio. The portfolio explores legal powers of two up to eight. |
+| `atom.strategies.symmetric_sketch` | string | `unspecified` | Checked when enabled; rail / tree / weighted / locality / portfolio / direct / striped / balanced / pipeline / interleaved / compact / split / paired / duplex | Optional automatic hierarchy for equal-size hosts. The tree strategy applies to AR. The portfolio explores legal powers of two up to eight. |
 | `atom.replication` | object | `unspecified` | Checked when enabled; — | Compatibility with an explicit disabled replication configuration. Only enabled=false is accepted. |
 | `atom.replication.enabled` | boolean | `unspecified` | Required; False | Enable the feature in this configuration section. |
 | `atom.manual` | object | `{}` | May be omitted or null; — | Explicit manual plan, used only when enabled=true. |

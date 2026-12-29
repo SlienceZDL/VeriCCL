@@ -75,6 +75,7 @@ include runtime/build.sh
 include runtime/build_native.py
 include runtime/build_probes.py
 include runtime/build_runtime.py
+include runtime/compare_msccl.py
 include runtime/include/vericcl.h
 include runtime/include/vericcl_plan.h
 include runtime/include/vericcl_probe.h
@@ -108,6 +109,8 @@ include runtime/msccl-trace/patches/0007-vericcl-full-collective-dispatch.patch
 include runtime/msccl-trace/patches/0008-vericcl-bounded-abort-signal.patch
 include runtime/msccl-trace/patches/0009-vericcl-live-trace-cycle.patch
 include runtime/msccl-trace/patches/0010-vericcl-cached-occupancy-check.patch
+include runtime/msccl-trace/patches/0011-vericcl-device-first-wait.patch
+include runtime/msccl-trace/patches/0012-vericcl-bounded-interpreter-wait.patch
 include runtime/msccl-trace/tools/vericcl_clock_sync.cu
 include runtime/msccl-trace/tools/verify_patch.py
 include runtime/msccl-trace/upstream.json
@@ -275,6 +278,7 @@ include tests/integration/test_capacity_recovery_v5.py
 include tests/integration/test_cli_end_to_end.py
 include tests/integration/test_cli_v5.py
 include tests/integration/test_compose_allreduce.py
+include tests/integration/test_direct_rails.py
 include tests/integration/test_documented_commands.py
 include tests/integration/test_experiment_inputs.py
 include tests/integration/test_hierarchy_v5.py
@@ -295,6 +299,7 @@ include tests/integration/test_plan_gateway_allreduce.py
 include tests/integration/test_primary_lifecycle_v5.py
 include tests/integration/test_repair_branches.py
 include tests/integration/test_scalable_template_solving.py
+include tests/integration/test_small_rails.py
 include tests/integration/test_solve_six_collectives.py
 include tests/integration/test_trace_repair_v5.py
 include tests/integration/test_v5_cross_module.py
@@ -303,6 +308,7 @@ include tests/native/test_control_recovery.cc
 include tests/native/test_control_transport.cc
 include tests/native/test_live_api.cc
 include tests/native/test_local_control.cc
+include tests/native/test_msccl_wait.cc
 include tests/native/test_operation_wait.cc
 include tests/native/test_recovery.cc
 include tests/property/test_ag_rs_duality.py
@@ -460,6 +466,7 @@ include tests/unit/symbolic/test_symbolic.py
 include tests/unit/symbolic_full/test_full_symbolic.py
 include tests/unit/test_bands.py
 include tests/unit/test_cli.py
+include tests/unit/test_compare_msccl.py
 include tests/unit/test_coverage_report.py
 include tests/unit/test_distribution_provenance.py
 include tests/unit/test_packaging_metadata.py

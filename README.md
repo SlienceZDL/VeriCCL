@@ -60,6 +60,8 @@ Build the bundled MSCCL library:
   --cuda-home /path/to/cuda --arch GPU_ARCH --jobs JOBS --timeout-s SECONDS
 ```
 
+See [MSCCL wait policy, hardware regression and paired benchmark](runtime/msccl-trace/README.md#interpreter-progress-and-abort) before comparing two runtime builds.
+
 Build the measurement probe and schedule executor against that library:
 
 ```bash

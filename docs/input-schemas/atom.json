@@ -104,6 +104,15 @@
             "weighted",
             "locality",
             "portfolio",
+            "direct",
+            "striped",
+            "balanced",
+            "pipeline",
+            "interleaved",
+            "compact",
+            "split",
+            "paired",
+            "duplex",
             null
           ],
           "minLength": 1

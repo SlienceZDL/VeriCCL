@@ -1,6 +1,6 @@
 # MSCCL measurement and trace runtime
 
-The runtime uses the repository's pinned source and nine patches. In order, the patches provide step-level tracing, host/device step consistency, lightweight measurement, single-invocation trace control, explicit versions, preparation-time admission, dispatch for six collectives, bounded abort, and repeated trace cycles. For regular builds, use `runtime/build_runtime.py` as described in the root README. Source files, patches, and final files are all checked by hash.
+The runtime uses the repository's pinned source and twelve patches. In order, the patches provide step-level tracing, host/device step consistency, lightweight measurement, single-invocation trace control, explicit versions, preparation-time admission, dispatch for six collectives, bounded abort, repeated trace cycles, cached occupancy checks, device-first polling and bounded interpreter polling. For regular builds, use `runtime/build_runtime.py` as described in the root README. Source files, patches, and final files are all checked by hash.
 
 To reproduce the build from upstream source, run the following commands from the project root, using the CUDA path and GPU architecture for your environment:
 
@@ -52,12 +52,97 @@ The parser requires reference samples to bracket the target invocation and retai
 
 `runtime/msccl-trace/tools/vericcl_clock_sync.cu` is an earlier standalone reference tool. v5 uses the before-and-after reference measurements in `runtime/probes/clock_reference.cuh`, avoiding direct extrapolation from an older sample set outside the target interval.
 
-## Device-first dependency wait experiment
+## Interpreter progress and abort
 
-Patch 0011 tests the volatile device progress flag before polling the mapped
-host abort flag. A stalled dependency polls for abort every 256 unsuccessful
-reads. Both block-wide checks, the work-index condition and the barrier after
-the wait are unchanged. This bounds the number of spins between abort polls,
-not elapsed wall time. Measure this isolated runtime against its parent with
-identical XML, buffer size, devices and benchmark settings. Do not mix this
-comparison into a schedule-only ranking.
+Patch 0011 made the device progress word the first read of a dependency wait.
+Patch 0012 removes the unconditional mapped-host read after a dependency
+and amortizes the transfer-entry check. The final interpreter has these rules.
+
+- Check the mapped host flag on the first transfer and every 32 transfers
+  thereafter, across chunk passes. The count is per thread block.
+- Each dependent lane requires both a sufficient progress value and the
+  current work index. It polls for abort every 256 failed device reads.
+- Every participating thread joins one block reduction at the end of the
+  wait, even when its dependency was ready immediately. If any waiting
+  lane saw abort the entire block exits. The reduction also synchronizes
+  the successful path. The transfer primitives keep their own abort polls.
+- These limits count transfers and failed reads. They give no wall-time
+  bound. A signal may race with additional operations. Discard all output
+  of an aborted invocation. Signal with `vericclNcclAbortSignal`, confirm
+  stream completion, then call `ncclCommAbort`. Keep the external timeout
+  and worker cleanup policy for transport or GPU failure.
+
+The XML, dependency publication and fences, Simple step constants (4/4),
+resident-block admission, probe ABI and trace format are unchanged. Keep
+both libraries in separate directories. Calibrate and verify under the same
+runtime and transport settings that will execute the schedule.
+
+### GPU regression
+
+Use one idle device and the output directory of `runtime/build_runtime.py`.
+Set `OUT` and `CUDA_HOME` to absolute paths and run from the repository root.
+The test creates disposable XMLs and a trace. It deliberately blocks one
+dependency lane on a cycle. Always run it in a fresh directory with a timeout.
+
+```bash
+set -eu
+: "${OUT:?set OUT}" "${CUDA_HOME:?set CUDA_HOME}"
+ROOT="$(pwd -P)"
+(
+  cd "$(mktemp -d)"
+  g++ -std=c++17 -O2 -I"$CUDA_HOME/include" -I"$OUT/build/include" \
+    -I"$ROOT/runtime/include" -I"$ROOT/runtime/msccl-trace/include" \
+    "$ROOT/tests/native/test_msccl_wait.cc" -L"$OUT/build/lib" -L"$CUDA_HOME/lib64" \
+    -Wl,-rpath,"$OUT/build/lib:$CUDA_HOME/lib64" -lnccl -lcudart -o wait-test
+  LD_LIBRARY_PATH="$OUT/build/lib:$CUDA_HOME/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+    NCCL_ALGO=MSCCL,RING NCCL_PROTO=Simple timeout -k 4s 25s ./wait-test
+)
+```
+
+Expect 68 valid counters and 68 unique, ordered trace records, correct
+outputs across repeated work indices, a blocked stream that finishes after
+signaling, and rejection of an oversize plan before launch. The last check
+is skipped when the hardware limit covers every representable plan.
+
+### Compare in-place throughput
+
+Use a quiescent allocation and a validated Simple in-place AllGather or
+AllReduce XML. Set `OLD` and `NEW` to directories containing `libnccl.so.2`,
+`XML` to the schedule, `PERF` to the corresponding MPI nccl-tests executable
+and `HOSTS` to an Open MPI host list with one slot per visible GPU. Use
+identical absolute paths on all ranks including this Python script. Set
+fabric and GPU visibility options for the allocation with the launcher's
+environment export flags. The launcher is the last argument. The tool
+supplies the rank count from the XML.
+
+```bash
+python3 runtime/compare_msccl.py \
+  --reference "$OLD" --candidate "$NEW" --xml "$XML" --binary "$PERF" \
+  --output "$PWD/paired-run" --buffer-mib 16 --min-mib 4 --max-mib 2048 \
+  --factor 2 --warmup 10 --timed 20 --repeats 3 \
+  --launcher mpirun --bind-to none -H "$HOSTS"
+```
+
+- The default checks both placements with `-c 1` throughout. Add
+  `--report-timing` **before** `--launcher` for a separate `-c 1` validation
+  of every size and mode followed by independent `-c 0` timing. Round zero
+  is excluded from summaries. Use a size range covered by the XML,
+  including its exclusive upper bound rule.
+- Each rank verifies the SHA-256 digests of the library, executable and
+  XML, then checks dynamic linkage. Runs require successful parsing and
+  connection, complete rows, no NCCL warnings and zero reported errors.
+  Parsing and connection alone cannot prove dispatch on every call.
+  Use a separate detailed trace run to audit the actual steps.
+- For mixed NVLink and PCIe systems, optionally add `--add-nvl`. This
+  tests `NCCL_P2P_LEVEL=NVL` for **both** builds alongside the inherited
+  route. Confirm the resulting paths in a diagnostic run. Do not assume
+  a transport policy benefits every topology.
+- A fresh output directory contains `runs.csv` and `comparison.md`. Peak
+  and median in-place algbw use independent, alternating MPI launches.
+  A switch needs a median gain greater than `--margin-pct` (default 3)
+  and wins in more than half the paired rounds. The candidate must clear
+  both tests against the original control and its same-route control.
+  This is a conservative deployment rule, not a confidence interval.
+  An incomplete run has no recommendation. Confirm cleanup across hosts
+  after any interrupted launch. No library, XML or machine setting is
+  replaced by this tool.

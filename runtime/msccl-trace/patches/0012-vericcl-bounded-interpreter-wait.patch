@@ -1,0 +1,83 @@
+--- a/src/collectives/device/msccl_interpreter.h
++++ b/src/collectives/device/msccl_interpreter.h
+@@ -91,11 +91,13 @@
+     return NULL;
+   }
+ 
+-  inline __device__ bool vericclAbortRequested(int tid, int nthreads) {
+-    const int bit = tid == 0 && load(ncclShmem.comm.abortFlag) != 0;
++  // All active lanes must leave a dependency wait together. The reduction
++  // also serves as the dependency barrier, including on the ready path.
++  inline __device__ bool vericclAnyAbort(bool requested, int nthreads) {
++    const int bit = requested;
+     int count;
+     asm volatile("{ .reg .pred p; setp.ne.u32 p, %1, 0; bar.red.popc.u32 %0, 15, %2, p; }"
+-                 : "=r"(count) : "r"(bit), "r"(nthreads));
++                 : "=r"(count) : "r"(bit), "r"(nthreads) : "memory");
+     return count != 0;
+   }
+ 
+@@ -147,6 +149,10 @@
+     const bool probeEnabled = traceCommInfo != NULL && traceCommInfo->probeTable != NULL;
+     const bool timingEnabled = traceEnabled || probeEnabled;
+ 
++    // The communicator abort flag is mapped host memory. Check on entry
++    // and periodically across passes, not once per transfer. Non-progressing
++    // dependencies and transport primitives poll independently.
++    int stepsUntilCheck = 0;
+     for (ssize_t gridOffset = 0, iter = 0; gridOffset < sizePerMscclChunk; gridOffset += chunkSize, iter++) {
+       ssize_t realChunkSize;
+       if (Proto::Id == NCCL_PROTO_SIMPLE) {
+@@ -162,7 +168,11 @@
+       T* srcPointer, * dstPointer;
+       int step = 0;
+       for (int i = 0; i < mscclTB->nsteps; i++){
+-        if (vericclAbortRequested(tid, nthreads)) return;
++        if (stepsUntilCheck == 0) {
++          if (vericclAnyAbort(tid == 0 && *ncclShmem.comm.abortFlag != 0, nthreads)) return;
++          stepsUntilCheck = 32;
++        }
++        --stepsUntilCheck;
+         struct mscclTransfer* msccltran = &mscclTB->transfers[i];
+         uint64_t tbReach = 0;
+         uint64_t dependencyDone = 0;
+@@ -184,28 +194,29 @@
+         if (numDependences > 0){
+           NPKIT_GPU_ENTER_EVENT(NPKIT_EVENT_DEP_CHECK_ENTRY, msccltran->numDependences);
+           
++          bool aborted = false;
+           if (tid < numDependences){
+             int16_t dependentPointer = msccltran->depencePointer;
+             int8_t dependentBid = mscclTB->dependentBid[dependentPointer+tid];
+             int16_t dependentStep = mscclTB->dependentStep[dependentPointer+tid];
+             uint64_t goalFlag = COMPUTE_FLAG(workIndex, iter, dependentStep);
+-            // The progress word is in device memory. Polling the mapped host
+-            // abort flag before *each* read puts a PCIe read on the ready path.
+-            // Keep both uniform abort checks around this dependency wait.
+-            unsigned int depSpins = 0;
++            // The progress word lives on the device. Reject stale work even
++            // when its numerical flag exceeds the current goal.
++            unsigned misses = 0;
+             while (true){
+               uint64_t curFlag = (mscclFlags + dependentBid)->flag;
+               if (curFlag >= goalFlag && GET_WORKINDEX_FROM_FLAG(curFlag) == workIndex) break;
+-              if (++depSpins == 256u) {
+-                depSpins = 0;
+-                if (load(ncclShmem.comm.abortFlag) != 0) break;
++              if (++misses == 256) {
++                misses = 0;
++                if (*ncclShmem.comm.abortFlag != 0) {
++                  aborted = true;
++                  break;
++                }
+               }
+             }
+           }
+           step += numDependences-1;
+-          barrier(nthreads);
+-
+-          if (vericclAbortRequested(tid, nthreads)) return;
++          if (vericclAnyAbort(aborted, nthreads)) return;
+           NPKIT_GPU_ENTER_EVENT(NPKIT_EVENT_DEP_CHECK_EXIT, msccltran->numDependences);
+         }
+         if (timingEnabled) {

@@ -119,8 +119,18 @@ def test_dependency_wait_prefers_device_progress_and_keeps_bounded_abort(tmp_pat
     prepared = prepare_runtime(root, tmp_path / "source")
     source = (prepared / "src/collectives/device/msccl_interpreter.h").read_text()
     step = source[source.index("i < mscclTB->nsteps"):source.index("NPKIT_EVENT_DEP_CHECK_EXIT")]
-    checks = "if (vericclAbortRequested(tid, nthreads)) return;"
-    progress = step.index("if (curFlag >= goalFlag && GET_WORKINDEX_FROM_FLAG(curFlag) == workIndex)")
-    assert step.count(checks) == 2
-    assert step.index(checks) < progress < step.index("++depSpins == 256u")
-    assert step.index("++depSpins == 256u") < step.index("load(ncclShmem.comm.abortFlag)") < step.rindex(checks)
+    assert "volatile struct mscclFlag* mscclFlags" in source
+    assert source.index("int stepsUntilCheck = 0") < source.index("for (ssize_t gridOffset")
+    assert step.index("if (stepsUntilCheck == 0)") < step.index("vericclAnyAbort(tid == 0")
+    assert step.index("stepsUntilCheck = 32") < step.index("--stepsUntilCheck")
+    wait = step[step.index("if (tid < numDependences)"):]
+    ready = "curFlag >= goalFlag && GET_WORKINDEX_FROM_FLAG(curFlag) == workIndex"
+    assert wait.index(ready) < wait.index("++misses == 256") < wait.index("*ncclShmem.comm.abortFlag")
+    assert wait.count("abortFlag") == 1
+    assert wait.index("misses = 0;", wait.index("++misses")) < wait.index("aborted = true")
+    # No individual lane may exit a stalled wait while others enter a primitive.
+    vote = "if (vericclAnyAbort(aborted, nthreads)) return;"
+    assert wait.index("aborted = true") < wait.index("step += numDependences-1") < wait.index(vote)
+    assert "return" not in wait[:wait.index(vote)]
+    assert "bar.red.popc.u32 %0, 15, %2, p" in source
+    assert "if (needsFence) __threadfence();" in source

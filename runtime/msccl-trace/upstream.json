@@ -3,7 +3,7 @@
   "upstream_repository": "https://github.com/microsoft/msccl.git",
   "upstream_commit": "b23e9cd5dd63f82ee1c5aae7e0a2042079be903a",
   "patched_files": {
-    "src/collectives/device/msccl_interpreter.h": "faac6a61a33d57f281c1ce9f6da4ef9ceacb84f614a151fb56d23602c2dadf11",
+    "src/collectives/device/msccl_interpreter.h": "e1c69e7f7404428514886491a24ff927a18c30bfc9e2d123b2ffee34857a4eeb",
     "src/collectives/device/primitives.h": "78b1f8ef7a5bb7db5692c841a2ecc161da0f9da030d1cc65a217396701f409cc",
     "src/collectives/device/prims_ll.h": "944aba23dd3111bed0b5502f81905fc2117bb2f35c260105c37a32d4ec8e342a",
     "src/collectives/device/prims_ll128.h": "bac03f319df7e7ffbb480993b9369d283a144509b6e42de10ff4e85e507e3896",
@@ -37,5 +37,6 @@
   "v5_full_collective_dispatch": "explicit XML index supports external collective labels and rank-dependent AllGather/ReduceScatter in-place partitions",
   "v5_abort": "signal before freeing; dependency waits observe abort; application confirms stream completion before communicator destruction",
   "v5_trace_cycle": "idle version can alternate light counters, trace-off sampling and one complete detailed trace; reset preserves allocation",
-  "v5_cached_occupancy": "resident-TB launch admission cached per (device, kernel, threads); no per-launch cudaGetDeviceProperties"
+  "v5_cached_occupancy": "resident-TB launch admission cached per (device, kernel, threads); no per-launch cudaGetDeviceProperties",
+  "v5_interpreter_polling": "Device progress first. Check host cancellation on entry, every 32 transfers across passes, and every 256 failed dependency reads per waiter. Reduce cancellation across the active block before using the dependency."
 }
